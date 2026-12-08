@@ -13,3 +13,19 @@ Thumbs.db
 .vscode/
 
 /generated/prisma
+
+# TypeScript incremental build cache
+*.tsbuildinfo
+
+# Local design report and standalone 4173 preview
+/design-qa.md
+/index.html
+/main.js
+/styles.css
+/rebrand.css
+/rebrand.js
+/assets/
+/fonts/
+
+# Local visual references
+/inspirations/

@@ -6,7 +6,7 @@ html {
 }
 
 body {
-  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
 }
 
 /* ── Custom Scrollbar ── */
@@ -94,3 +94,5 @@ body {
   0%, 100% { border-color: rgba(139, 92, 246, 0.3); }
   50%      { border-color: rgba(139, 92, 246, 0.6); }
 }
+
+code, pre, .font-mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }

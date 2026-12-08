@@ -1,202 +1,56 @@
 'use client';
 
-/**
- * HeroSection.tsx — Seção principal da landing page (above the fold).
- *
- * Responsabilidades:
- *  - Badge de status
- *  - Título com efeito de digitação animado
- *  - Subtítulo com as linguagens suportadas
- *  - Barra de busca hero (com ação de gerar via IA quando sem resultados)
- *  - Bloco de estatísticas (fórmulas, linguagens, visualização)
- *  - Seção de Preview Mockup
- */
-
-import type { Language, Operation } from '@/data/formulas';
-import { MatrixRain } from './MatrixRain';
-import { PreviewMockup } from './PreviewMockup';
+import Image from 'next/image';
+import { useRef } from 'react';
+import { ArrowRight, ArrowUpRight, Search } from 'lucide-react';
+import { useHeroClock } from './useHeroClock';
 
 type Props = {
   search: string;
-  setSearch: (v: string) => void;
+  setSearch: (value: string) => void;
   filteredCount: number;
-  totalFormulaCount: number;
   heroGenerating: boolean;
   heroGenerateError: string | null;
-  typedHeroWord: string;
   onHeroGenerate: () => void;
   onScrollToFormulas: () => void;
-  onOpenSpotlight: () => void;
-  onVisualize: (op: Operation, lang: Language) => void;
+  onCompare: () => void;
 };
 
-export function HeroSection({
-  search,
-  setSearch,
-  filteredCount,
-  totalFormulaCount,
-  heroGenerating,
-  heroGenerateError,
-  typedHeroWord,
-  onHeroGenerate,
-  onScrollToFormulas,
-  onOpenSpotlight,
-  onVisualize,
-}: Props) {
+const words = [
+  { word: 'Seu', icon: 'message.webp' },
+  { word: 'Meu', icon: 'sparkle.webp' },
+  { word: 'Nosso', icon: 'globe.webp' },
+];
+
+export function HeroSection({ search, setSearch, filteredCount, heroGenerating, heroGenerateError, onHeroGenerate, onScrollToFormulas, onCompare }: Props) {
+  const ref = useRef<HTMLElement>(null);
+  useHeroClock(ref);
   const noResults = search.trim().length > 0 && filteredCount === 0;
-
-  return (
-    <>
-      {/* ── Hero ──────────────────────────────────────────────────────────── */}
-      <section
-        id="hero"
-        className="relative min-h-[100dvh] flex flex-col items-center justify-center overflow-hidden px-4 sm:px-6"
-      >
-        <MatrixRain />
-
-        {/* Gradient overlays */}
-        <div className="absolute inset-0 bg-gradient-to-b from-zinc-950/30 via-transparent to-zinc-950 pointer-events-none" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_40%,rgba(139,92,246,0.1),transparent)] pointer-events-none" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_40%_at_50%_60%,rgba(56,189,248,0.05),transparent)] pointer-events-none" />
-
-        {/* Content */}
-        <div
-          className="relative z-10 w-full max-w-5xl 2xl:max-w-6xl mx-auto text-center pt-20 sm:pt-24"
-          style={{ animation: 'slideUp 0.9s cubic-bezier(0.16, 1, 0.3, 1)' }}
-        >
-          {/* Title */}
-          <h1 className="text-4xl sm:text-6xl md:text-7xl lg:text-8xl 2xl:text-[6.5rem] font-black tracking-tight leading-[1.15] mb-6 sm:mb-8 overflow-visible">
-            <span className="sr-only">Seu Glossário de fórmulas ativas</span>
-            <span aria-hidden="true">
-              <span className="inline-flex items-baseline font-bold" style={{ fontFamily: "'Bricolage Grotesque', sans-serif" }}>
-                <span className="hero-typing-caret inline-block mr-[0.16em] bg-gradient-to-r from-violet-400 via-indigo-400 to-sky-400 bg-clip-text text-transparent">
-                  {typedHeroWord || '\u00A0'}
-                </span>
-                <span>Glossário de</span>
-              </span>
-              <br className="hidden sm:block" />
-              <span
-                className="inline-block bg-gradient-to-r from-violet-400 via-purple-300 to-sky-400 bg-clip-text text-transparent pt-2 pb-4 -mb-4 px-4 -mx-4"
-                style={{
-                  backgroundSize: '200% 200%',
-                  animation: 'gradient-shift 8s ease infinite',
-                  fontFamily: "'Playfair Display', Georgia, serif",
-                  fontStyle: 'italic',
-                }}
-              >
-                ƒórmulas ativas
-              </span>
-            </span>
-          </h1>
-
-          {/* Subtitle */}
-          <p className="text-base sm:text-lg md:text-xl lg:text-2xl text-zinc-400 max-w-3xl mx-auto mb-10 sm:mb-14 leading-relaxed">
-            Equivalências entre{' '}
-            <span className="text-emerald-400 font-semibold">Excel</span>
-            {' · '}
-            <span className="text-yellow-400 font-semibold">DAX</span>
-            {' · '}
-            <span className="text-purple-400 font-semibold">Power Fx</span>
-            {' · '}
-            <span className="text-blue-400 font-semibold">SQL</span>
-            {' · '}
-            <span className="text-sky-400 font-semibold">Python</span>
-          </p>
-
-          {/* Search Bar */}
-          <div className="relative flex items-center gap-2 sm:gap-4 w-full max-w-3xl 2xl:max-w-4xl mx-auto mb-10 sm:mb-14 bg-zinc-900/60 border border-zinc-700/40 rounded-2xl pl-3 sm:pl-6 pr-2 sm:pr-3 py-2 focus-within:border-violet-500/50 focus-within:ring-2 focus-within:ring-violet-500/15 transition-all duration-300 backdrop-blur-md">
-            <svg
-              className="hidden sm:block w-6 h-6 shrink-0 text-zinc-500 pointer-events-none"
-              aria-hidden="true"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
-            </svg>
-            <input
-              id="hero-search"
-              type="text"
-              placeholder="Buscar fórmula..."
-              aria-label="Buscar fórmula"
-              title="Busque por uma fórmula, como PROCV, SOMASE ou IF"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  noResults ? onHeroGenerate() : onScrollToFormulas();
-                }
-              }}
-              className="min-w-0 w-full flex-1 bg-transparent py-2 sm:py-3 text-base sm:text-lg text-white placeholder-zinc-500 outline-none"
-            />
-            <button
-              onClick={noResults ? onHeroGenerate : onScrollToFormulas}
-              disabled={heroGenerating}
-              className={`shrink-0 px-3 sm:px-8 py-2.5 sm:py-3 text-sm sm:text-base font-semibold rounded-xl text-white transition-all duration-300 shadow-md disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-2 ${
-                noResults
-                  ? 'bg-gradient-to-r from-fuchsia-600 to-violet-600 hover:from-fuchsia-500 hover:to-violet-500 shadow-fuchsia-900/30'
-                  : 'bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 shadow-violet-900/20'
-              }`}
-            >
-              {heroGenerating ? (
-                <>
-                  <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-                  </svg>
-                  <span>Gerando...</span>
-                </>
-              ) : noResults ? (
-                <>
-                  <span>✨</span>
-                  <span>Gerar</span>
-                </>
-              ) : (
-                <span>Buscar</span>
-              )}
-            </button>
-          </div>
-
-          {heroGenerateError && (
-            <p className="text-sm text-red-400 -mt-6 mb-10 sm:mb-14 text-center">
-              {heroGenerateError}
-            </p>
-          )}
-
-          {/* Stats */}
-          <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-8 md:gap-12 text-sm sm:text-base text-zinc-500">
-            <div className="flex items-center gap-3">
-              <div className="min-w-10 h-10 sm:min-w-12 sm:h-12 px-2 rounded-xl bg-violet-500/10 border border-violet-500/15 flex items-center justify-center">
-                <span className="text-violet-400 text-sm sm:text-base font-bold">{totalFormulaCount}</span>
-              </div>
-              <span>Fórmulas</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-sky-500/10 border border-sky-500/15 flex items-center justify-center">
-                <span className="text-sky-400 text-sm sm:text-base font-bold">5</span>
-              </div>
-              <span>Linguagens</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/15 flex items-center justify-center">
-                <svg className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M8 5v14l11-7z" />
-                </svg>
-              </div>
-              <span>Visualização interativa</span>
-            </div>
-          </div>
+  return <section id="hero" className="fh-hero" ref={ref} aria-labelledby="hero-title">
+    <div className="fh-hero-background" aria-hidden="true">{words.map((_, i) => <div key={i} className="fh-hero-gradient" data-tone={i} />)}<div className="fh-grain" /></div>
+    <div className="fh-content fh-hero-content">
+      <p className="fh-eyebrow"><span /> DIFERENTES LINGUAGENS. A MESMA LÓGICA.</p>
+      <h1 id="hero-title" className="fh-headline">
+        <span className="sr-only">Seu glossário de fórmulas.</span>
+        <span className="fh-headline-cycle" aria-hidden="true">{words.map(({ word, icon }, i) => <span key={word} className="fh-cycle-item" data-word={i}>
+          <span className="fh-cycle-icon"><Image src={`/assets/rebrand/${icon}`} alt="" width={160} height={160} priority={i === 0} /><span className="fh-icon-tint" style={{ maskImage: `url(/assets/rebrand/${icon})`, WebkitMaskImage: `url(/assets/rebrand/${icon})` }} /></span>
+          <span className="fh-cycle-word">{word}</span>
+        </span>)}</span>
+        <span className="fh-headline-fixed" aria-hidden="true">glossário de fórmulas<span>.</span></span>
+      </h1>
+      <div className="fh-hero-bottom">
+        <div className="fh-hero-tools">
+          <form className="fh-hero-search" role="search" onSubmit={event => { event.preventDefault(); noResults ? onHeroGenerate() : onScrollToFormulas(); }}>
+            <label htmlFor="hero-search" className="sr-only">Buscar fórmula, sintaxe ou operação</label>
+            <Search size={18} aria-hidden="true" />
+            <input id="hero-search" type="search" placeholder="Busque por PROCV, SOMASE, IF…" value={search} onChange={event => setSearch(event.target.value)} />
+            <button className="fh-button" type="submit" disabled={heroGenerating}>{heroGenerating ? 'Gerando…' : noResults ? 'Gerar IA' : 'Buscar'}<ArrowRight size={17} aria-hidden="true" /></button>
+          </form>
+          {heroGenerateError && <p className="fh-error" role="alert">{heroGenerateError}</p>}
+          <div className="fh-hero-links"><button onClick={onScrollToFormulas}>Explorar fórmulas <ArrowUpRight size={13} /></button><span aria-hidden="true">/</span><button onClick={onCompare}>Comparar linguagens</button></div>
         </div>
-      </section>
-
-      {/* ── Product Preview ───────────────────────────────────────────────── */}
-      <section className="relative z-10 w-full max-w-5xl 2xl:max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 mb-12 sm:mb-20">
-        <div style={{ animation: 'slideUp 1s cubic-bezier(0.16, 1, 0.3, 1) 0.3s both' }}>
-          <PreviewMockup onVisualize={onVisualize} />
-        </div>
-        <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 w-3/4 h-32 bg-violet-600/10 blur-3xl rounded-full pointer-events-none" />
-      </section>
-    </>
-  );
+        <div className="fh-hero-description"><p>Uma fórmula. Novas possibilidades.<br />Compare sintaxes e entenda cada etapa.</p><div className="fh-languages" aria-label="Linguagens disponíveis">{['Excel', 'DAX', 'Power Fx', 'SQL', 'Python'].map(language => <span key={language} data-language={language}>{language}</span>)}</div></div>
+      </div>
+    </div>
+  </section>;
 }
