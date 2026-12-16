@@ -22,6 +22,7 @@ import { StatsStrip } from '@/components/home/StatsStrip';
 import { AnimatePresence, MotionConfig } from 'motion/react';
 import { FormulasSection } from '@/components/home/FormulasSection';
 import { SpotlightSearch } from '@/components/home/SpotlightSearch';
+import type { GenerationState } from '@/components/AITranslator';
 import { FORMULAS_PER_PAGE } from '@/components/home/constants';
 
 // ─── Tipos ───────────────────────────────────────────────────────────────────
@@ -61,10 +62,9 @@ export function HomeClient({ initialDynamicOperations }: { initialDynamicOperati
   const [vizState, setVizState] = useState<VizState | null>(null);
   const [isSpotlightOpen, setIsSpotlightOpen] = useState(false);
   const [dynamicOperations, setDynamicOperations] = useState<Operation[]>(initialDynamicOperations);
-  const [spotlightGenerating, setSpotlightGenerating] = useState(false);
-  const [spotlightGenerateError, setSpotlightGenerateError] = useState<string | null>(null);
-  const [heroGenerating, setHeroGenerating] = useState(false);
-  const [heroGenerateError, setHeroGenerateError] = useState<string | null>(null);
+  const [searchIntent, setSearchIntent] = useState<'search' | 'generate'>('search');
+  const [generation, setGeneration] = useState<GenerationState>({ status: 'idle' });
+  const generationLock = useRef(false);
   const [currentPage, setCurrentPage] = useState(1);
 
   const setSearch = useCallback((value: string) => {
@@ -94,8 +94,8 @@ export function HomeClient({ initialDynamicOperations }: { initialDynamicOperati
     return Array.from(seen);
   }, [combinedOperations]);
 
-  const filtered = useMemo(() => {
-    const q = search.toLowerCase();
+  const queryMatches = useMemo(() => {
+    const q = search.trim().toLowerCase();
     return combinedOperations.filter((op) => {
       const matchesSearch =
         !q ||
@@ -104,10 +104,11 @@ export function HomeClient({ initialDynamicOperations }: { initialDynamicOperati
         Object.values(op.equivalents).some(
           (e) => e.syntax.toLowerCase().includes(q) || e.example.toLowerCase().includes(q)
         );
-      const matchesCategory = !activeCategory || op.category === activeCategory;
-      return matchesSearch && matchesCategory;
+      return matchesSearch;
     });
-  }, [search, activeCategory, combinedOperations]);
+  }, [search, combinedOperations]);
+
+  const filtered = useMemo(() => queryMatches.filter(op => !activeCategory || op.category === activeCategory), [queryMatches, activeCategory]);
 
   const totalPages = Math.ceil(filtered.length / FORMULAS_PER_PAGE);
 
@@ -135,7 +136,7 @@ export function HomeClient({ initialDynamicOperations }: { initialDynamicOperati
     const handler = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault();
-        if (!vizState && !comparison.open) { setActiveCategory(null); setIsSpotlightOpen(true); }
+        if (!vizState && !comparison.open) { setActiveCategory(null); setSearchIntent('search'); setIsSpotlightOpen(true); }
       }
       if (e.key === 'Escape') setIsSpotlightOpen(false);
     };
@@ -162,46 +163,33 @@ export function HomeClient({ initialDynamicOperations }: { initialDynamicOperati
     formulasSectionRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
   }, [totalPages]);
 
-  const fetchAndAddOperation = useCallback(async (query: string): Promise<void> => {
-    const res = await fetch('/api/generate-operation', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ searchQuery: query }),
-    });
-    const json = await res.json();
-    if (!res.ok || json.error) throw new Error(json.error || 'Erro desconhecido');
-    setDynamicOperations((prev) => [mapDbOperation(json.data), ...prev]);
-    setCurrentPage(1);
+  const openGenerator = useCallback(() => {
+    setSearchIntent('generate');
+    setIsSpotlightOpen(true);
   }, []);
 
-  const handleHeroGenerate = useCallback(async () => {
-    if (!search.trim() || heroGenerating) return;
-    setHeroGenerating(true);
-    setHeroGenerateError(null);
+  const handleGenerate = useCallback(async () => {
+    const query = search.trim();
+    if (!query || generationLock.current) return;
+    generationLock.current = true;
+    setGeneration({ status: 'loading', query });
     try {
-      await fetchAndAddOperation(search);
-      setTimeout(() => formulasSectionRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }), 100);
-    } catch (err: any) {
-      setHeroGenerateError(err.message);
+      const res = await fetch('/api/generate-operation', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ searchQuery: query }),
+      });
+      const json = await res.json();
+      if (!res.ok || json.error) throw new Error(json.error || 'Não foi possível gerar a fórmula. Tente novamente.');
+      const operation = mapDbOperation(json.data);
+      setDynamicOperations(prev => [operation, ...prev.filter(op => op.id !== operation.id && op.name.toLowerCase() !== operation.name.toLowerCase())]);
+      setCurrentPage(1);
+      setGeneration({ status: 'success', query, operation, source: json.source });
+    } catch (error) {
+      setGeneration({ status: 'error', query, message: error instanceof Error ? error.message : 'Não foi possível gerar a fórmula. Tente novamente.' });
     } finally {
-      setHeroGenerating(false);
+      generationLock.current = false;
     }
-  }, [search, heroGenerating, fetchAndAddOperation]);
-
-  const handleSpotlightGenerate = useCallback(async () => {
-    if (!search.trim() || spotlightGenerating) return;
-    setSpotlightGenerating(true);
-    setSpotlightGenerateError(null);
-    try {
-      await fetchAndAddOperation(search);
-      setIsSpotlightOpen(false);
-      setTimeout(() => formulasSectionRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }), 100);
-    } catch (err: any) {
-      setSpotlightGenerateError(err.message);
-    } finally {
-      setSpotlightGenerating(false);
-    }
-  }, [search, spotlightGenerating, fetchAndAddOperation]);
+  }, [search]);
 
   const handleSpotlightSelectFormula = useCallback((name: string) => {
     setSearch(name);
@@ -237,17 +225,13 @@ export function HomeClient({ initialDynamicOperations }: { initialDynamicOperati
         compareMode={comparison.open}
         onExplore={scrollToFormulas}
         onCompare={() => openComparison()}
-        onSearch={() => { setActiveCategory(null); setIsSpotlightOpen(true); }}
-        onGenerate={() => { setActiveCategory(null); setIsSpotlightOpen(true); }}
+        onSearch={() => { setActiveCategory(null); setSearchIntent('search'); setIsSpotlightOpen(true); }}
+        onGenerate={openGenerator}
       />
       <main>
       <HeroSection
         search={search}
-        setSearch={(value) => { setSearch(value); if (heroGenerateError) setHeroGenerateError(null); }}
-        filteredCount={filtered.length}
-        heroGenerating={heroGenerating}
-        heroGenerateError={heroGenerateError}
-        onHeroGenerate={handleHeroGenerate}
+        setSearch={setSearch}
         onScrollToFormulas={scrollToFormulas}
         onCompare={() => openComparison()}
       />
@@ -268,7 +252,8 @@ export function HomeClient({ initialDynamicOperations }: { initialDynamicOperati
         allCategories={allCategories}
         onChangePage={changePage}
         onVisualize={visualize}
-        onGenerate={(newOp) => { setDynamicOperations((prev) => [newOp, ...prev]); setCurrentPage(1); }}
+        queryMatchCount={queryMatches.length}
+        onGenerate={openGenerator}
       />
 
       </main>
@@ -298,9 +283,17 @@ export function HomeClient({ initialDynamicOperations }: { initialDynamicOperati
         search={search}
         setSearch={setSearch}
         filtered={filtered}
-        spotlightGenerating={spotlightGenerating}
-        spotlightGenerateError={spotlightGenerateError}
-        onSpotlightGenerate={handleSpotlightGenerate}
+        intent={searchIntent}
+        setIntent={setSearchIntent}
+        generation={generation}
+        onGenerate={handleGenerate}
+        onResetGeneration={() => setGeneration({ status: 'idle' })}
+        activeCategory={activeCategory}
+        setActiveCategory={setActiveCategory}
+        allCategories={allCategories}
+        queryMatchCount={queryMatches.length}
+        onVisualize={(operation, language) => { setIsSpotlightOpen(false); visualize(operation, language); }}
+        onCompare={(operation, language, origin) => openComparison(operation, language, origin)}
         onSelectFormula={handleSpotlightSelectFormula}
       />
     </div>

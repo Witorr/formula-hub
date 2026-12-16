@@ -1,150 +1,58 @@
 'use client';
-import { useState } from 'react';
-import { Sparkles } from 'lucide-react';
-import { Operation, Language, FormulaExample } from '@/data/formulas';
+
+import { LoaderCircle, Search, Sparkles, ArrowRight, Check } from 'lucide-react';
+import type { Language, Operation } from '@/data/formulas';
+import type { ComparisonOrigin } from '@/lib/comparison';
 import { FormulaCard } from './FormulaCard';
 
-export function AITranslator({ 
-  initialSearch = '',
-  onVisualize,
-  onGenerate
-}: { 
-  initialSearch?: string;
-  onVisualize?: (op: Operation, lang: Language) => void;
-  onGenerate?: (op: Operation) => void;
+export type GenerationState =
+  | { status: 'idle' }
+  | { status: 'loading'; query: string }
+  | { status: 'error'; query: string; message: string }
+  | { status: 'success'; query: string; operation: Operation; source: 'database' | 'llm' };
+
+export function AIEmptyState({ onGenerate, onReview }: { onGenerate: () => void; onReview: () => void }) {
+  return <div className="fh-ai-empty">
+    <span className="fh-ai-symbol" aria-hidden="true"><Sparkles size={24} /></span>
+    <h3>Não encontrou a fórmula que buscava? Nossa IA pode lhe ajudar com isso</h3>
+    <p>Descreva a operação que deseja realizar. Você pode informar a fórmula, os dados envolvidos e o resultado esperado.</p>
+    <div className="fh-ai-actions"><button className="fh-button" onClick={onGenerate}><Sparkles size={15} aria-hidden="true" />Gerar com IA</button><button className="fh-outline-button" onClick={onReview}><Search size={15} aria-hidden="true" />Revisar busca</button></div>
+  </div>;
+}
+
+/** Presentation only: all generation requests and results belong to HomeClient. */
+export function AITranslator({ state, query, onGenerate, onReset, onSelect, onVisualize, onCompare }: {
+  state: GenerationState;
+  query: string;
+  onGenerate: () => void;
+  onReset: () => void;
+  onSelect: (name: string) => void;
+  onVisualize: (operation: Operation, language: Language) => void;
+  onCompare: (operation: Operation, language: Language, origin: ComparisonOrigin) => void;
 }) {
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<Operation | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  if (state.status === 'success') return <div className="fh-ai-result">
+    <div className="fh-ai-result-heading"><p role="status"><Check size={16} aria-hidden="true" />{state.source === 'database' ? 'Encontrada no catálogo' : 'Fórmula gerada com IA'}</p><button className="fh-ai-text-button" onClick={onReset}>Criar outra fórmula</button></div>
+    <FormulaCard key={state.operation.id} operation={state.operation} compareMode={false} onVisualize={language => onVisualize(state.operation, language)} onCompare={(language, origin) => onCompare(state.operation, language, origin)} />
+    <button className="fh-outline-button" onClick={() => onSelect(state.operation.name)}>Explorar no catálogo<ArrowRight size={15} aria-hidden="true" /></button>
+  </div>;
 
-  const handleGenerate = async () => {
-    if (!initialSearch.trim()) return;
+  if (state.status === 'loading') return <div className="fh-ai-preparation" role="status" aria-live="polite">
+    <span className="fh-ai-symbol fh-ai-working" aria-hidden="true"><LoaderCircle size={25} /></span>
+    <p className="fh-section-index">DIFERENTES LINGUAGENS. A MESMA LÓGICA.</p>
+    <h3>Preparando sua fórmula…</h3>
+    <p>Consultando o catálogo e preparando as equivalências necessárias. Isso pode levar alguns instantes.</p>
+    <span className="fh-ai-query">{state.query}</span>
+    <small>Você pode fechar este painel e voltar para acompanhar o resultado.</small>
+  </div>;
 
-    setLoading(true);
-    setError(null);
-    setResult(null);
-
-    try {
-      const response = await fetch('/api/generate-operation', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          searchQuery: initialSearch,
-        }),
-      });
-
-      const json = await response.json();
-
-      if (!response.ok || json.error) {
-        throw new Error(json.error || 'Erro desconhecido');
-      }
-
-      // Converte o retorno do Prisma pro formato da UI
-      const dbOp = json.data;
-      
-      const equivalentsMap = dbOp.equivalents.reduce((acc: any, eq: any) => {
-        acc[eq.language as Language] = {
-          language: eq.language as Language,
-          syntax: eq.syntax,
-          description: eq.description,
-          example: eq.example,
-        };
-        return acc;
-      }, {} as Record<Language, FormulaExample>);
-
-      const mappedOp: Operation = {
-        id: dbOp.id,
-        name: dbOp.name,
-        category: dbOp.category,
-        description: dbOp.description,
-        equivalents: equivalentsMap,
-        visualization: dbOp.visualization,
-      };
-
-      setResult(mappedOp);
-      if (onGenerate) onGenerate(mappedOp);
-
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="w-full max-w-3xl mx-auto flex flex-col gap-6">
-      {/* Botão Principal */}
-      {!result && !loading && (
-        <div className="bg-zinc-900/60 border border-violet-500/30 rounded-2xl p-6 sm:p-8 backdrop-blur-md shadow-2xl shadow-violet-900/10 text-center">
-          <div className="w-12 h-12 mx-auto rounded-xl bg-violet-400/10 flex items-center justify-center text-white shadow-lg shadow-violet-600/40 mb-4 text-2xl">
-            <Sparkles size={22} aria-hidden="true" />
-          </div>
-          <h3 className="text-xl font-bold text-white mb-2">Gerar Cartão Dinâmico</h3>
-          <p className="text-sm text-zinc-400 mb-6">A IA vai montar a explicação, tabelas de simulação interativas e as equivalências completas para as 5 linguagens em tempo real.</p>
-          
-          <button
-            onClick={handleGenerate}
-            disabled={!initialSearch.trim()}
-            className="fh-button w-full py-4 rounded-xl font-bold bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white shadow-lg shadow-violet-900/30 disabled:opacity-50 transition-all flex items-center justify-center gap-2"
-          >
-            Gerar &ldquo;{initialSearch}&rdquo; com IA
-          </button>
-        </div>
-      )}
-
-      {/* Loading animado com CSS */}
-      {loading && (
-        <div className="bg-zinc-900/60 border border-violet-500/30 rounded-2xl p-10 flex flex-col items-center justify-center gap-6 backdrop-blur-md">
-          <div className="relative w-20 h-20">
-            {/* Spinning ring 1 */}
-            <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-violet-500 border-r-violet-500 animate-[spin_1.5s_linear_infinite]" />
-            {/* Spinning ring 2 */}
-            <div className="absolute inset-2 rounded-full border-2 border-transparent border-t-sky-500 border-l-sky-500 animate-[spin_2s_linear_infinite_reverse]" />
-            {/* Center icon */}
-            <div className="absolute inset-0 flex items-center justify-center text-2xl animate-pulse">
-              🧠
-            </div>
-          </div>
-          <div className="text-center">
-            <h4 className="text-lg font-bold bg-gradient-to-r from-violet-400 to-sky-400 bg-clip-text text-transparent">Processando via IA</h4>
-            <p className="text-sm text-zinc-400 mt-2">Criando equivalentes e montando estrutura de visualização... Isso pode levar alguns segundos.</p>
-          </div>
-        </div>
-      )}
-
-      {/* Erro */}
-      {error && (
-        <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm text-center">
-          {error}
-          <button onClick={() => setError(null)} className="block mx-auto mt-2 text-white hover:underline text-xs">Tentar novamente</button>
-        </div>
-      )}
-
-      {/* Resultado (FormulaCard idêntico ao nativo) */}
-      {result && !loading && (
-        <div className="w-full animate-[slideUp_0.4s_ease-out]">
-          <div className="flex items-center justify-between mb-4 px-2">
-            <span className="text-xs font-semibold uppercase tracking-widest text-emerald-400 flex items-center gap-2">
-               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-               Gerado com sucesso
-            </span>
-            <button 
-              onClick={() => setResult(null)} 
-              className="text-xs text-zinc-500 hover:text-white transition-colors"
-            >
-              Gerar outra vez
-            </button>
-          </div>
-          
-          <FormulaCard 
-             operation={result} 
-             compareMode={false} 
-             onVisualize={(lang) => {
-               if (onVisualize) onVisualize(result, lang);
-             }}
-          />
-        </div>
-      )}
-    </div>
-  );
+  return <div className="fh-ai-preparation">
+    <span className="fh-ai-symbol" aria-hidden="true"><Sparkles size={24} /></span>
+    <p className="fh-section-index">UMA IDEIA. NOVAS POSSIBILIDADES.</p>
+    <h3>O que você quer resolver?</h3>
+    <p>Escreva no campo acima a operação desejada, os dados envolvidos e o resultado esperado. Vamos preparar sintaxes, explicações e exemplos para as cinco linguagens do FormulaHub.</p>
+    <div className="fh-languages" aria-label="Linguagens disponíveis">{['Excel', 'DAX', 'Power Fx', 'SQL', 'Python'].map(language => <span key={language} data-language={language}>{language}</span>)}</div>
+    {state.status === 'error' && <div className="fh-ai-error" role="alert"><strong>Não foi possível concluir</strong><p>{state.message}</p></div>}
+    <button className="fh-button" disabled={query.trim().length < 2 || query.trim().length > 100} onClick={onGenerate}><Sparkles size={15} aria-hidden="true" />{state.status === 'error' ? 'Tentar novamente' : 'Gerar com IA'}<ArrowRight size={16} aria-hidden="true" /></button>
+    <small>Use de 2 a 100 caracteres. A geração só começa quando você confirmar.</small>
+  </div>;
 }

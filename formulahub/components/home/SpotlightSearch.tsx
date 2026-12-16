@@ -1,9 +1,13 @@
 'use client';
 
+import { useRef } from 'react';
+import Image from 'next/image';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowUpRight, LoaderCircle, Search, Sparkles, X } from 'lucide-react';
 import { useDialogFocus } from '@/components/hooks/useDialogFocus';
-import type { Operation } from '@/data/formulas';
+import { AIEmptyState, AITranslator, type GenerationState } from '@/components/AITranslator';
+import type { Language, Operation } from '@/data/formulas';
+import type { ComparisonOrigin } from '@/lib/comparison';
 
 type Props = {
   isOpen: boolean;
@@ -11,41 +15,69 @@ type Props = {
   search: string;
   setSearch: (value: string) => void;
   filtered: Operation[];
-  spotlightGenerating: boolean;
-  spotlightGenerateError: string | null;
-  onSpotlightGenerate: () => void;
+  intent: 'search' | 'generate';
+  setIntent: (value: 'search' | 'generate') => void;
+  generation: GenerationState;
+  onGenerate: () => void;
+  onResetGeneration: () => void;
+  activeCategory: string | null;
+  setActiveCategory: (value: string | null) => void;
+  allCategories: string[];
+  queryMatchCount: number;
   onSelectFormula: (name: string) => void;
+  onVisualize: (operation: Operation, language: Language) => void;
+  onCompare: (operation: Operation, language: Language, origin: ComparisonOrigin) => void;
 };
 
-export function SpotlightSearch({ isOpen, onClose, search, setSearch, filtered, spotlightGenerating, spotlightGenerateError, onSpotlightGenerate, onSelectFormula }: Props) {
+export function SpotlightSearch({ isOpen, onClose, search, setSearch, filtered, intent, setIntent, generation, onGenerate, onResetGeneration, activeCategory, setActiveCategory, allCategories, queryMatchCount, onSelectFormula, onVisualize, onCompare }: Props) {
   const dialogRef = useDialogFocus(isOpen);
+  const inputRef = useRef<HTMLInputElement>(null);
   const reduced = useReducedMotion();
-  return <AnimatePresence>{isOpen && <motion.div className="fh-spotlight-overlay fixed inset-0 z-[100] flex items-start justify-center px-4 pt-[10dvh] sm:pt-[15dvh]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : .2 }}>
-    <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
-    <motion.div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Buscar fórmulas" tabIndex={-1} className="fh-spotlight-shell relative flex w-full max-w-3xl flex-col overflow-hidden rounded-[20px] border shadow-2xl" style={{ maxHeight: '75dvh' }} initial={{ y: reduced ? 0 : 12, scale: reduced ? 1 : .99 }} animate={{ y: 0, scale: 1 }} exit={{ y: reduced ? 0 : 6 }} onKeyDown={event => {
+  const busy = generation.status === 'loading';
+  const showGeneration = intent === 'generate';
+  const review = () => { setIntent('search'); inputRef.current?.focus(); };
+  const prepareGeneration = () => { setIntent('generate'); inputRef.current?.focus(); };
+
+  return <AnimatePresence>{isOpen && <motion.div className="fh-spotlight-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : .2 }}>
+    <div className="fh-spotlight-backdrop" onClick={onClose} aria-hidden="true" />
+    <motion.div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="fh-search-title" aria-describedby="fh-search-description" tabIndex={-1} className="fh-spotlight-shell" initial={{ y: reduced ? 0 : 18, scale: reduced ? 1 : .985 }} animate={{ y: 0, scale: 1 }} exit={{ y: reduced ? 0 : 10, opacity: 0 }} onKeyDown={event => {
       if (event.key === 'Escape') { event.stopPropagation(); onClose(); return; }
+      if (showGeneration || event.target !== inputRef.current && !(event.target instanceof HTMLElement && event.target.closest('[data-search-result]'))) return;
       const results = [...(dialogRef.current?.querySelectorAll<HTMLButtonElement>('[data-search-result]') || [])];
       const index = results.indexOf(document.activeElement as HTMLButtonElement);
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && results.length) {
         event.preventDefault();
         const next = index < 0 ? (event.key === 'ArrowDown' ? 0 : results.length - 1) : (index + (event.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length;
         results[next]?.focus();
       }
-      if (event.key === 'Enter' && event.target instanceof HTMLInputElement && filtered[0]) { event.preventDefault(); onSelectFormula(filtered[0].name); }
     }}>
-      <div className="flex items-center gap-3 border-b border-white/10 p-4 sm:px-6">
-        <Search size={19} className="shrink-0 text-violet-300" aria-hidden="true" />
-        <input data-dialog-autofocus aria-label="Buscar fórmula, sintaxe ou exemplo" type="search" placeholder="Busque por PROCV, SOMASE, IF…" value={search} onChange={event => setSearch(event.target.value)} className="min-w-0 flex-1 bg-transparent py-2 text-sm text-white outline-none placeholder:text-violet-100/40 sm:text-base" />
-        <button className="fh-icon-button text-violet-200/70 hover:text-white" onClick={onClose} aria-label="Fechar busca"><X size={18} /></button>
+      <header className="fh-spotlight-heading">
+        <span className="fh-brand-mark" aria-hidden="true"><Image src="/assets/rebrand/formula-mark.svg" alt="" width={27} height={27} /></span>
+        <div><h2 id="fh-search-title">Encontre sua próxima fórmula</h2><p id="fh-search-description">Explore o catálogo ou descreva o que precisa.</p></div>
+        <button className="fh-icon-button" onClick={onClose} aria-label="Fechar busca e geração"><X size={19} /></button>
+      </header>
+      <div className="fh-spotlight-tools">
+        <div className="fh-search-modes" role="group" aria-label="Modo do painel"><button aria-pressed={!showGeneration} onClick={review}><Search size={14} aria-hidden="true" />Buscar no catálogo</button><button aria-pressed={showGeneration} onClick={prepareGeneration}><Sparkles size={14} aria-hidden="true" />Gerar com IA{busy && <span className="fh-ai-activity" aria-label="Geração em andamento" />}</button></div>
+        <form className="fh-spotlight-search" role="search" onSubmit={event => { event.preventDefault(); if (showGeneration) { if (!busy && generation.status !== 'success') onGenerate(); } else if (filtered[0]) onSelectFormula(filtered[0].name); }}>
+          <Search size={19} aria-hidden="true" />
+          <label htmlFor="fh-workspace-search" className="sr-only">{showGeneration ? 'Descreva a fórmula que deseja gerar' : 'Buscar fórmula, sintaxe ou exemplo'}</label>
+          <input ref={inputRef} id="fh-workspace-search" data-dialog-autofocus type="search" placeholder={showGeneration ? 'Ex.: somar as vendas pagas de cada cliente…' : 'Busque por PROCV, SOMASE, IF…'} minLength={showGeneration ? 2 : undefined} maxLength={showGeneration ? 100 : undefined} value={search} onChange={event => setSearch(event.target.value)} disabled={showGeneration && (busy || generation.status === 'success')} />
+          {search && !busy && (!showGeneration || generation.status !== 'success') && <button type="button" className="fh-icon-button" onClick={() => { setSearch(''); inputRef.current?.focus(); }} aria-label="Limpar pesquisa"><X size={16} /></button>}
+          <button className="fh-button" type="button" disabled={showGeneration && (busy || search.trim().length < 2 || generation.status === 'success')} onClick={showGeneration ? onGenerate : prepareGeneration}>{busy && showGeneration ? <LoaderCircle size={15} className="fh-ai-spinner" /> : <Sparkles size={15} aria-hidden="true" />}<span>{busy && showGeneration ? 'Preparando…' : 'Gerar com IA'}</span></button>
+        </form>
+        {!showGeneration && <div className="fh-category-filters fh-spotlight-categories" role="group" aria-label="Filtrar resultados por categoria">{[null, ...allCategories].map(category => <button key={category || 'all'} aria-pressed={activeCategory === category} onClick={() => setActiveCategory(category)}>{category || 'Todas'}</button>)}</div>}
       </div>
-      <div className="overflow-y-auto p-3" aria-label="Resultados da busca">
-        <p className="px-3 py-2 text-xs text-violet-100/50" role="status">{filtered.length} {filtered.length === 1 ? 'fórmula encontrada' : 'fórmulas encontradas'}</p>
-        {filtered.length ? filtered.map(operation => <button key={operation.id} data-search-result onClick={() => onSelectFormula(operation.name)} className="group flex w-full items-center gap-4 rounded-xl border border-transparent p-3 text-left transition-colors hover:border-violet-200/10 hover:bg-violet-200/5 focus:bg-violet-200/5">
-          <div className="min-w-0 flex-1"><h3 className="text-sm font-medium text-violet-50">{operation.name}</h3><p className="mt-1 truncate text-xs text-violet-100/50">{operation.description}</p></div>
-          <span className="hidden max-w-36 text-right text-[10px] text-violet-100/50 sm:block">{operation.category}</span><ArrowUpRight size={16} className="shrink-0 text-violet-300/60" aria-hidden="true" />
-        </button>) : <div className="flex flex-col items-center gap-4 px-4 py-9 text-center"><p className="text-sm text-violet-100/70">Nenhuma fórmula encontrada. Experimente outro termo ou gere com IA.</p>{spotlightGenerateError && <p className="fh-error" role="alert">{spotlightGenerateError}</p>}<button className="fh-button" onClick={onSpotlightGenerate} disabled={spotlightGenerating || !search.trim()}>{spotlightGenerating ? <LoaderCircle size={15} className="animate-spin" /> : <Sparkles size={15} />}{spotlightGenerating ? 'Gerando…' : 'Gerar com IA'}</button></div>}
+      <div className="fh-spotlight-body" aria-busy={showGeneration && busy}>
+        <AnimatePresence mode="wait" initial={false}><motion.div key={showGeneration ? `generate-${generation.status}` : 'search'} initial={{ opacity: 0, y: reduced ? 0 : 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : .15 }}>
+          {showGeneration ? <AITranslator state={generation} query={search} onGenerate={onGenerate} onReset={() => { onResetGeneration(); setSearch(''); requestAnimationFrame(() => inputRef.current?.focus()); }} onSelect={onSelectFormula} onVisualize={onVisualize} onCompare={onCompare} /> : <>
+            <p className="fh-spotlight-count" role="status">{filtered.length} {filtered.length === 1 ? 'fórmula encontrada' : 'fórmulas encontradas'}{activeCategory ? ` em ${activeCategory}` : ''}</p>
+            {filtered.length ? <div className="fh-spotlight-results">{filtered.map(operation => <button key={operation.id} data-search-result onClick={() => onSelectFormula(operation.name)} className="fh-search-result">
+              <span className="fh-card-category">{operation.category}</span><h3>{operation.name}</h3><p>{operation.description}</p><span className="fh-search-result-link">Explorar fórmula<ArrowUpRight size={15} aria-hidden="true" /></span>
+            </button>)}</div> : search.trim() && queryMatchCount === 0 ? <AIEmptyState onGenerate={prepareGeneration} onReview={() => inputRef.current?.focus()} /> : <div className="fh-ai-preparation"><h3>Nenhum resultado nesta categoria.</h3><p>Remova o filtro para explorar as fórmulas disponíveis.</p><button className="fh-outline-button" onClick={() => setActiveCategory(null)}>Remover categoria</button></div>}
+          </>}
+        </motion.div></AnimatePresence>
       </div>
-      <div className="border-t border-white/10 px-6 py-3 text-[10px] text-violet-100/50">↑ ↓ para navegar · Enter para selecionar · Esc para fechar</div>
+      <footer className="fh-spotlight-footer"><span>{showGeneration ? 'Uma operação. Excel, DAX, Power Fx, SQL e Python.' : '↑ ↓ para navegar · Enter para selecionar'}</span><span>Esc para fechar</span></footer>
     </motion.div>
   </motion.div>}</AnimatePresence>;
 }
