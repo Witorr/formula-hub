@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, Columns2, Search, X } from 'lucide-react';
 import type { Language, Operation } from '@/data/formulas';
 import type { ComparisonOrigin } from '@/lib/comparison';
 import { FormulaCard } from '@/components/FormulaCard';
-import { AITranslator } from '@/components/AITranslator';
+import { AIEmptyState } from '@/components/AITranslator';
 import { PlexusBackground } from './PlexusBackground';
 
 type Props = {
@@ -24,10 +24,11 @@ type Props = {
   allCategories: string[];
   onChangePage: (page: number) => void;
   onVisualize: (operation: Operation, language: Language) => void;
-  onGenerate: (operation: Operation) => void;
+  queryMatchCount: number;
+  onGenerate: () => void;
 };
 
-export function FormulasSection({ sectionRef, filtered, paginatedOperations, paginationItems, onCompare, currentPage, totalPages, search, setSearch, activeCategory, setActiveCategory, allCategories, onChangePage, onVisualize, onGenerate }: Props) {
+export function FormulasSection({ sectionRef, filtered, paginatedOperations, paginationItems, onCompare, currentPage, totalPages, search, setSearch, activeCategory, setActiveCategory, allCategories, onChangePage, onVisualize, onGenerate, queryMatchCount }: Props) {
   const reduced = useReducedMotion();
   return <section id="formulas" ref={sectionRef} className="fh-catalog" aria-labelledby="formulas-title">
     <PlexusBackground />
@@ -45,7 +46,10 @@ export function FormulasSection({ sectionRef, filtered, paginatedOperations, pag
           <FormulaCard operation={operation} compareMode={false} onVisualize={language => onVisualize(operation, language)} onCompare={(language, origin) => onCompare(operation, language, origin)} />
         </motion.div>)}</AnimatePresence>
       </motion.div>
-      {filtered.length === 0 && <div className="fh-empty-state"><h3>Nenhuma fórmula encontrada.</h3><p>{search ? 'Experimente outro termo ou gere uma operação com o serviço de IA existente.' : 'Não há fórmulas disponíveis nesta categoria.'}</p><button className="fh-outline-button" onClick={() => { setSearch(''); setActiveCategory(null); }}>Limpar filtros</button>{search.trim() && <AITranslator initialSearch={search} onVisualize={onVisualize} onGenerate={onGenerate} />}</div>}
+      {filtered.length === 0 && <div className="fh-empty-state">{search.trim() && queryMatchCount === 0
+        ? <AIEmptyState onGenerate={onGenerate} onReview={() => document.getElementById('formula-search')?.focus()} />
+        : <><h3>Nenhum resultado nesta categoria.</h3><p>Remova o filtro para explorar as fórmulas disponíveis.</p><button className="fh-outline-button" onClick={() => setActiveCategory(null)}>Remover categoria</button></>}
+      </div>}
       {totalPages > 1 && <nav className="fh-pagination" aria-label="Paginação de fórmulas">
         <button disabled={currentPage <= 1} onClick={() => onChangePage(currentPage - 1)} aria-label="Página anterior"><ArrowLeft size={17} /></button>
         {paginationItems.map((item, index) => item === 'ellipsis' ? <span key={`ellipsis-${index}`} aria-hidden="true">…</span> : <button key={item} aria-current={item === currentPage ? 'page' : undefined} aria-label={`Ir para a página ${item}`} onClick={() => onChangePage(item)}>{item}</button>)}

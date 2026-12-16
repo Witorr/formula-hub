@@ -14,6 +14,8 @@ const LANG_CONFIG: Record<Language, {
   headerBg: string;
   headerText: string;
   accentText: string;
+  indicatorBg: string;
+  playbackBg: string;
   highlightBg: string;
   highlightText: string;
   tabActive: string;
@@ -26,6 +28,8 @@ const LANG_CONFIG: Record<Language, {
     headerBg: 'bg-[#1d6f42]',
     headerText: 'text-white',
     accentText: 'text-emerald-400',
+    indicatorBg: 'bg-emerald-400',
+    playbackBg: 'bg-emerald-500',
     highlightBg: 'bg-emerald-400/20',
     highlightText: 'text-emerald-200 font-semibold',
     tabActive: 'text-emerald-400 border-emerald-400',
@@ -38,6 +42,8 @@ const LANG_CONFIG: Record<Language, {
     headerBg: 'bg-[#1a1a2e]',
     headerText: 'text-yellow-300',
     accentText: 'text-yellow-400',
+    indicatorBg: 'bg-yellow-400',
+    playbackBg: 'bg-yellow-500',
     highlightBg: 'bg-yellow-400/20',
     highlightText: 'text-yellow-200 font-semibold',
     tabActive: 'text-yellow-400 border-yellow-400',
@@ -50,6 +56,8 @@ const LANG_CONFIG: Record<Language, {
     headerBg: 'bg-[#2d1b5e]',
     headerText: 'text-purple-200',
     accentText: 'text-purple-400',
+    indicatorBg: 'bg-purple-400',
+    playbackBg: 'bg-purple-500',
     highlightBg: 'bg-purple-400/20',
     highlightText: 'text-purple-200 font-semibold',
     tabActive: 'text-purple-400 border-purple-400',
@@ -62,6 +70,8 @@ const LANG_CONFIG: Record<Language, {
     headerBg: 'bg-[#0f1b2d]',
     headerText: 'text-blue-300',
     accentText: 'text-blue-400',
+    indicatorBg: 'bg-blue-400',
+    playbackBg: 'bg-blue-500',
     highlightBg: 'bg-blue-400/20',
     highlightText: 'text-blue-200 font-semibold',
     tabActive: 'text-blue-400 border-blue-400',
@@ -71,14 +81,16 @@ const LANG_CONFIG: Record<Language, {
   },
   Python: {
     label: 'Python · Pandas',
-    headerBg: 'bg-[#0d1117]',
-    headerText: 'text-sky-300',
-    accentText: 'text-sky-400',
-    highlightBg: 'bg-sky-400/20',
-    highlightText: 'text-sky-200 font-semibold',
-    tabActive: 'text-sky-400 border-sky-400',
-    tabBorder: 'border-sky-900',
-    windowDot: 'bg-sky-400',
+    headerBg: 'bg-[#24170e]',
+    headerText: 'text-orange-300',
+    accentText: 'text-orange-400',
+    indicatorBg: 'bg-orange-400',
+    playbackBg: 'bg-orange-500',
+    highlightBg: 'bg-orange-400/20',
+    highlightText: 'text-orange-200 font-semibold',
+    tabActive: 'text-orange-400 border-orange-400',
+    tabBorder: 'border-orange-900',
+    windowDot: 'bg-orange-400',
     formulaPrefix: '>>>',
   },
 };
@@ -274,7 +286,7 @@ function StepPanel({
               aria-current={i === stepIndex ? 'step' : undefined}
               className={`
                 h-1.5 rounded-full transition-all duration-300
-                ${i === stepIndex ? `w-6 ${cfg.accentText.replace('text-', 'bg-')}` : 'w-1.5 bg-zinc-700 hover:bg-zinc-500'}
+                ${i === stepIndex ? `w-6 ${cfg.indicatorBg}` : 'w-1.5 bg-zinc-700 hover:bg-zinc-500'}
               `}
             />
           ))}
@@ -295,7 +307,7 @@ function StepPanel({
           <button
             onClick={playing ? onPause : onPlay}
             aria-label={playing ? 'Pausar demonstração' : 'Reproduzir demonstração'}
-            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${cfg.accentText.replace('text-', 'bg-').replace('400', '500')} hover:opacity-80`}
+            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${cfg.playbackBg} hover:opacity-80`}
           >
             {playing ? (
               <svg className="w-3.5 h-3.5 text-white" fill="currentColor" viewBox="0 0 24 24">

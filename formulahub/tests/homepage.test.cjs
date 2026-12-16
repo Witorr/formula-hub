@@ -125,3 +125,58 @@ test('upper visualizer suspends comparison dialog and unavailable languages are 
   assert.equal(elements(html, (_, attrs) => attrs.role === 'dialog' && attrs.inert !== undefined).length, 1);
   assert.equal(elements(html, (_, attrs) => attrs.class === 'fh-compare-language' && attrs['aria-label'].includes('indisponível')).length, 4);
 });
+
+const { SpotlightSearch } = require('../components/home/SpotlightSearch.tsx');
+const { AITranslator } = require('../components/AITranslator.tsx');
+const { FormulasSection } = require('../components/home/FormulasSection.tsx');
+const noop = () => {};
+const workspaceProps = {
+  isOpen: true, onClose: noop, search: '', setSearch: noop, filtered: operations,
+  intent: 'search', setIntent: noop, generation: { status: 'idle' }, onGenerate: noop,
+  onResetGeneration: noop, activeCategory: null, setActiveCategory: noop,
+  allCategories: ['Lógica'], queryMatchCount: operations.length, onSelectFormula: noop,
+  onVisualize: noop, onCompare: noop,
+};
+
+test('search workspace exposes distinct search and generation modes without starting a request', () => {
+  const html = renderToStaticMarkup(React.createElement(SpotlightSearch, workspaceProps));
+  assert.equal(elements(html, (_, attrs) => attrs.role === 'dialog').length, 1);
+  assert.match(html, /Encontre sua próxima fórmula/);
+  assert.match(html, /Buscar no catálogo/);
+  assert.equal(elements(html, (_, attrs) => attrs['data-search-result'] !== undefined).length, operations.length);
+  const generate = renderToStaticMarkup(React.createElement(SpotlightSearch, { ...workspaceProps, intent: 'generate' }));
+  assert.match(generate, /O que você quer resolver/);
+  assert.equal(elements(generate, (_, attrs) => attrs['data-search-result'] !== undefined).length, 0);
+});
+
+test('empty queries and category exclusions are not presented as missing formulas', () => {
+  const props = { ...workspaceProps, filtered: [], activeCategory: 'Lógica', queryMatchCount: 2, search: 'busca' };
+  const category = renderToStaticMarkup(React.createElement(SpotlightSearch, props));
+  assert.match(category, /Nenhum resultado nesta categoria/);
+  assert.doesNotMatch(category, /Nossa IA pode lhe ajudar/);
+  const missing = renderToStaticMarkup(React.createElement(SpotlightSearch, { ...props, queryMatchCount: 0 }));
+  assert.match(missing, /Não encontrou a fórmula que buscava\? Nossa IA pode lhe ajudar com isso/);
+  const catalog = renderToStaticMarkup(React.createElement(FormulasSection, {
+    sectionRef: { current: null }, filtered: [], paginatedOperations: [], paginationItems: [],
+    onCompare: noop, currentPage: 1, totalPages: 0, search: 'busca', setSearch: noop,
+    activeCategory: null, setActiveCategory: noop, allCategories: [], onChangePage: noop,
+    onVisualize: noop, onGenerate: noop, queryMatchCount: 0,
+  }));
+  assert.match(catalog, /Não encontrou a fórmula que buscava\? Nossa IA pode lhe ajudar com isso/);
+});
+
+test('generation loading, errors and cached success are truthful and preserve real formula actions', () => {
+  const props = { query: 'SOMASE', onGenerate: noop, onReset: noop, onSelect: noop, onVisualize: noop, onCompare: noop };
+  const loading = renderToStaticMarkup(React.createElement(AITranslator, { ...props, state: { status: 'loading', query: 'SOMASE' } }));
+  assert.match(loading, /Preparando sua fórmula/);
+  assert.doesNotMatch(loading, /Gerar com IA/);
+  const error = renderToStaticMarkup(React.createElement(AITranslator, { ...props, state: { status: 'error', query: 'SOMASE', message: 'Limite da IA atingido.' } }));
+  assert.match(error, /Limite da IA atingido/);
+  assert.match(error, /Tentar novamente/);
+  const result = renderToStaticMarkup(React.createElement(AITranslator, { ...props, state: { status: 'success', query: 'SOMASE', operation: operations[0], source: 'database' } }));
+  assert.match(result, /Encontrada no catálogo/);
+  assert.doesNotMatch(result, /Fórmula gerada com IA/);
+  assert.match(text(parse(result)), new RegExp(operations[0].equivalents.Excel.example.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.match(result, /Ver em ação/);
+  assert.match(result, /Comparar linguagens de/);
+});
