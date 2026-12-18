@@ -97,3 +97,33 @@ test('provider errors remain distinguishable from timeouts', async () => {
   const llm = loadLlm({}, async () => { throw providerError; });
   await assert.rejects(llm.generateDynamicFormula('SE'), (error) => error === providerError);
 });
+
+test('translation outages preserve both cached and newly generated operations', async () => {
+  for (const cached of [true, false]) {
+    let saved = false;
+    const operation = { id: 'persisted', name: 'Soma', category: 'Matemática e Estatística', description: 'Somar valores', equivalents: [], translations: [], visualization: { headers: [], rows: [], steps: [] } };
+    const route = loadModule('app/api/generate-operation/route.ts', {}, {
+      console: { warn() {}, error() {} },
+      require: name => {
+        if (name === 'next/server') return { NextResponse: { json: (body, options) => ({ body, status: options?.status || 200 }) } };
+        if (name === '@/lib/translate') return { targets: ['en', 'fr', 'es'], missingTranslations: () => ['en'], sourceValidationOptions: () => ({}), translate: async () => { throw new Error('Provider unavailable'); } };
+        if (name === '@/lib/request-body') return { readGenerationBody: req => req.json(), RequestBodyError: class extends Error {} };
+        if (name === '@/lib/security-store') return { takeRequestToken: async () => ({ ok: true }), acquireGeneration: async () => async () => {}, reserveAiCalls: async () => {}, SecurityUnavailableError: class extends Error {}, AiBudgetError: class extends Error {}, GenerationBusyError: class extends Error {} };
+        if (name === '@/lib/locales') return { readLocale: () => 'en' };
+        if (name === '@/lib/db-catalog') return { catalogInclude: {} };
+        if (name === '@/lib/prisma') return { __esModule: true, default: { generatedOperation: {
+          findUnique: async () => cached ? operation : null,
+          create: async ({ data }) => { saved = true; assert.equal(data.name, operation.name); assert.equal(data.translations.create.length, 0); return operation; },
+        } } };
+        if (name === '@/lib/llm') return { generateDynamicFormula: async () => operation, LlmTimeoutError: class extends Error {} };
+        if (name === '@/lib/api-guard') return { isOriginAllowed: () => true, getClientIp: () => 'test', takeToken: () => ({ ok: true }), validateSearchQuery: () => ({ ok: true, value: 'Somar' }), validateLlmOutput: () => ({ ok: true }) };
+        throw new Error(`Unexpected dependency: ${name}`);
+      },
+    });
+    const response = await route.POST({ json: async () => ({ searchQuery: 'Somar', locale: 'en' }) });
+    assert.equal(response.status, 200);
+    assert.equal(response.body.data.id, 'persisted');
+    assert.equal(response.body.source, cached ? 'database' : 'llm');
+    assert.equal(saved, !cached);
+  }
+});

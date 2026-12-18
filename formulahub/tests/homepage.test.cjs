@@ -26,6 +26,70 @@ const { HomeClient } = require('../components/HomeClient.tsx');
 const { FormulaCard } = require('../components/FormulaCard.tsx');
 const { FormulaVisualizer } = require('../components/FormulaVisualizer.tsx');
 const { operations } = require('../data/formulas.ts');
+const { LocaleProvider } = require('../components/LocaleProvider.tsx');
+const { localize, searchIndex } = require('../lib/catalog.ts');
+const { missingTranslations, translationFields, sourceValidationOptions } = require('../lib/translate.ts');
+const { validateLlmOutput } = require('../lib/api-guard.ts');
+
+test('all supported locales render the real homepage and localized Excel examples', () => {
+  for (const [locale, heading, formula] of [
+    ['pt', 'glossário de fórmulas', 'PROCV'], ['en', 'formula glossary', 'VLOOKUP'],
+    ['fr', 'glossaire de formules', 'RECHERCHEV'], ['es', 'glosario de fórmulas', 'BUSCARV'],
+  ]) {
+    const html = renderToStaticMarkup(React.createElement(LocaleProvider, { initial: locale },
+      React.createElement(HomeClient, { initialDynamicOperations: [] })));
+    assert.ok(html.includes(heading), locale);
+    assert.ok(html.includes(formula), locale);
+    assert.match(localize(operations[0], locale).equivalents.Excel.example, new RegExp(formula));
+    assert.equal(elements(html, (_, attrs) => attrs.lang === locale && attrs['aria-pressed'] === 'true').length, 1);
+  }
+});
+
+test('empty database translations retain static fallback and multilingual search', () => {
+  const operation = { ...operations[0], translations: {} };
+  assert.equal(localize(operation, 'en').name, 'Vertical Lookup (VLOOKUP)');
+  for (const query of ['procv', 'vlookup', 'recherchev', 'buscarv']) assert.ok(searchIndex(operation).includes(query));
+  assert.equal(localize(operation, 'pt').equivalents.Excel.example, '=PROCV("A123"; Clientes!A:D; 2; FALSO)');
+  assert.deepEqual(operation.equivalents, operations[0].equivalents);
+});
+
+test('backfill detects incomplete and outdated translation dictionaries', () => {
+  const source = { ...operations[0], equivalents: Object.values(operations[0].equivalents) };
+  const complete = Object.fromEntries(translationFields(source).map(field => [field, `Translated ${field}`]));
+  const translations = [{ locale: 'en', content: complete }, { locale: 'fr', content: {} }, { locale: 'es', content: null }];
+  assert.deepEqual(missingTranslations({ ...source, translations }), ['fr', 'es']);
+  assert.deepEqual(missingTranslations({ ...source, name: 'Changed source title', translations }), ['en', 'fr', 'es']);
+});
+
+test('the real root layout provides the persisted locale to the page and metadata', async () => {
+  const originalLoad = Module._load;
+  let locale = 'en';
+  require.extensions['.css'] = () => {};
+  Module._load = function (request, ...args) {
+    if (request === 'next/headers') return { cookies: async () => ({ get: () => ({ value: locale }) }) };
+    return originalLoad.call(this, request, ...args);
+  };
+  let layout;
+  try { layout = require('../app/layout.tsx'); } finally { Module._load = originalLoad; }
+  for (const [code, heading] of [['en', 'formula glossary'], ['fr', 'glossaire de formules'], ['es', 'glosario de fórmulas']]) {
+    locale = code;
+    const tree = await layout.default({ children: React.createElement(HomeClient, { initialDynamicOperations: [] }) });
+    const html = renderToStaticMarkup(tree);
+    assert.ok(html.includes(`<html lang="${code}"`));
+    assert.ok(html.includes(heading), code);
+    assert.ok((await layout.generateMetadata()).title.includes('FormulaHub'));
+  }
+});
+
+test('legacy explanatory results translate without relaxing validation for new formulas', () => {
+  const source = { ...operations[0], equivalents: Object.values(operations[0].equivalents), visualization: {
+    headers: ['Valor'], rows: [['1']], steps: [{ label: 'Resultado', description: 'Explicação do resultado', resultValue: 'Resultado explicativo. '.repeat(10) }],
+  } };
+  assert.equal(validateLlmOutput(source).ok, false);
+  assert.equal(validateLlmOutput(source, sourceValidationOptions(source)).ok, true);
+  source.visualization.steps[0].resultValue = 'Resultado explicativo. '.repeat(50);
+  assert.equal(validateLlmOutput(source, sourceValidationOptions(source)).ok, false);
+});
 
 function elements(html, predicate) {
   const found = [];

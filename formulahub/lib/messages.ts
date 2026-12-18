@@ -1,4 +1,8 @@
 export const messages: Record<string, Record<"en" | "fr" | "es", string>> = {
+  "Há mais fórmulas no catálogo. Carregue mais para incluí-las na busca e nos indicadores.": { en: "More formulas are available. Load more to include them in search and totals.", fr: "D’autres formules sont disponibles. Chargez-les pour les inclure dans la recherche et les totaux.", es: "Hay más fórmulas disponibles. Cárgalas para incluirlas en la búsqueda y los totales." },
+  "Carregar mais fórmulas": { en: "Load more formulas", fr: "Charger plus de formules", es: "Cargar más fórmulas" },
+  "Carregando…": { en: "Loading…", fr: "Chargement…", es: "Cargando…" },
+  "Não foi possível carregar. Tente novamente.": { en: "Unable to load. Please try again.", fr: "Chargement impossible. Réessayez.", es: "No se pudo cargar. Inténtalo de nuevo." },
   "Não encontrou a fórmula que buscava? Nossa IA pode lhe ajudar com isso": {"en":"Can't find the formula you need? Our AI can help","fr":"Vous ne trouvez pas votre formule ? Notre IA peut vous aider","es":"¿No encuentras la fórmula que buscas? Nuestra IA puede ayudarte"},
   "Descreva a operação que deseja realizar. Você pode informar a fórmula, os dados envolvidos e o resultado esperado.": {"en":"Describe the operation, the data and the expected result.","fr":"Décrivez l’opération, les données et le résultat attendu.","es":"Describe la operación, los datos y el resultado esperado."},
   "Gerar com IA": {"en":"Generate with AI","fr":"Générer avec l’IA","es":"Generar con IA"},

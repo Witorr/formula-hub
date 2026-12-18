@@ -3,7 +3,7 @@
 import { useLocale } from '@/components/LocaleProvider';
 import { locales, localeNames } from '@/lib/locales';
 import Image from 'next/image';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { Menu, Search, Sparkles, X } from 'lucide-react';
 
 const subscribePlatform = () => () => {};
@@ -28,7 +28,8 @@ export function Brand() {
 
 function LocaleSwitch() {
   const { t, locale, select } = useLocale();
-  return <div className="fh-locales" role="group" aria-label={t('Idioma')}>
+  return <div className="fh-locales" role="group" aria-label={t('Idioma')}
+    style={{ '--locale-index': locales.indexOf(locale) } as CSSProperties}>
     {locales.map(code => <button key={code} type="button" lang={code} aria-label={localeNames[code]}
       title={localeNames[code]} aria-pressed={locale === code} onClick={() => select(code)}>
       {code.toUpperCase()}

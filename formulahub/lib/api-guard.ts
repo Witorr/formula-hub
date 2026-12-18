@@ -1,16 +1,8 @@
-/**
- * Camada de proteção para endpoints públicos:
- *   - validação de input (whitelist de charset, limites de tamanho)
- *   - rate-limit em memória (token bucket por IP)
- *   - verificação de Origin
- *   - extração robusta do IP cliente atrás de proxy
- *
- * Limitação conhecida: o rate-limit é por-instância (cada cold-start na
- * Vercel zera o estado). Atacante distribuído por múltiplas regions ainda
- * passa. Para fechar isso, migrar para @upstash/ratelimit (Redis).
- */
+/** Public input, origin and output validation. Distributed limits live in security-store.ts. */
 
 // ─── Input validation ────────────────────────────────────────────────────────
+
+import { isIP } from 'node:net';
 
 const SEARCH_QUERY_REGEX = /^[\p{L}\p{N} \-_().,?!]+$/u;
 const MIN_LEN = 2;
@@ -37,56 +29,16 @@ export function validateSearchQuery(input: unknown): ValidationResult {
   return { ok: true, value: trimmed };
 }
 
-// ─── Rate limit (token bucket por IP, em memória) ────────────────────────────
-
-const CAPACITY = Number(process.env.RATE_LIMIT_CAPACITY) || 8;
-const REFILL_PER_MIN = Number(process.env.RATE_LIMIT_REFILL_PER_MIN) || 4;
-const REFILL_PER_MS = REFILL_PER_MIN / (60 * 1000);
-const STALE_AFTER_MS = 60 * 60 * 1000;
-const SWEEP_EVERY_N_CALLS = 200;
-
-type Bucket = { tokens: number; lastRefill: number };
-const buckets = new Map<string, Bucket>();
-let callsSinceSweep = 0;
-
-function sweepIfNeeded() {
-  if (++callsSinceSweep < SWEEP_EVERY_N_CALLS) return;
-  callsSinceSweep = 0;
-  const cutoff = Date.now() - STALE_AFTER_MS;
-  for (const [k, b] of buckets) {
-    if (b.lastRefill < cutoff) buckets.delete(k);
-  }
-}
-
-export type RateLimitResult = { ok: true } | { ok: false; retryAfterSec: number };
-
-export function takeToken(key: string): RateLimitResult {
-  sweepIfNeeded();
-  const now = Date.now();
-  let b = buckets.get(key);
-  if (!b) {
-    b = { tokens: CAPACITY, lastRefill: now };
-    buckets.set(key, b);
-  }
-  const elapsed = now - b.lastRefill;
-  b.tokens = Math.min(CAPACITY, b.tokens + elapsed * REFILL_PER_MS);
-  b.lastRefill = now;
-  if (b.tokens < 1) {
-    const retryAfterMs = (1 - b.tokens) / REFILL_PER_MS;
-    return { ok: false, retryAfterSec: Math.max(1, Math.ceil(retryAfterMs / 1000)) };
-  }
-  b.tokens -= 1;
-  return { ok: true };
-}
-
-// ─── Client IP extraction ────────────────────────────────────────────────────
+// Trusted client identity
 
 export function getClientIp(req: Request): string {
-  const fwd = req.headers.get('x-forwarded-for');
-  if (fwd) return fwd.split(',')[0].trim();
-  const real = req.headers.get('x-real-ip');
-  if (real) return real.trim();
-  return 'unknown';
+  // The named proxy MUST overwrite this header and block direct origin access.
+  // Request headers alone never establish that a proxy is trusted.
+  const header = process.env.TRUSTED_CLIENT_IP_HEADER?.trim()
+    || (process.env.VERCEL === '1' ? 'x-vercel-forwarded-for' : '');
+  const ip = header ? req.headers.get(header)?.trim() : undefined;
+  if (!ip || !isIP(ip)) return 'unknown';
+  return isIP(ip) === 6 ? new URL(`http://[${ip}]`).hostname.slice(1, -1) : ip;
 }
 
 // ─── Origin check ────────────────────────────────────────────────────────────
@@ -182,7 +134,7 @@ function checkText(
   if (EXECUTABLE_EXT_RE.test(val)) errs.push(`${field}: contém extensão executável`);
 }
 
-export function validateLlmOutput(op: unknown): OutputValidation {
+export function validateLlmOutput(op: unknown, options: { maxStepResultLength?: number } = {}): OutputValidation {
   const errs: string[] = [];
 
   if (!op || typeof op !== 'object') return { ok: false, error: 'output não é objeto' };
@@ -227,6 +179,7 @@ export function validateLlmOutput(op: unknown): OutputValidation {
       if (viz.rows.length > 12) errs.push('visualization.rows: máximo 12 linhas');
       for (const row of viz.rows as unknown[]) {
         if (!Array.isArray(row)) { errs.push('visualization.rows[]: deve ser array'); continue; }
+        if (!Array.isArray(viz.headers) || row.length !== viz.headers.length) errs.push('visualization.rows[]: colunas inconsistentes');
         for (const cell of row) checkText(cell, 'visualization.rows[][]', FIELD_MAX_LEN.rowCell, errs);
       }
     }
@@ -234,10 +187,16 @@ export function validateLlmOutput(op: unknown): OutputValidation {
     else {
       if (viz.steps.length > 4) errs.push('visualization.steps: máximo 4 passos');
       for (const step of viz.steps as Array<Record<string, unknown>>) {
+        for (const [field, bound] of [['highlightRows', Array.isArray(viz.rows) ? viz.rows.length : 0], ['dimRows', Array.isArray(viz.rows) ? viz.rows.length : 0], ['highlightCols', Array.isArray(viz.headers) ? viz.headers.length : 0]] as const) {
+          const indices = step?.[field];
+          if (indices != null && (!Array.isArray(indices) || indices.length > bound || indices.some(i => !Number.isInteger(i) || i < 0 || i >= bound))) errs.push(`visualization.steps.${field}: índices inválidos`);
+        }
+        const cells = step?.highlightCells;
+        if (cells != null && (!Array.isArray(cells) || cells.length > 96 || cells.some(cell => !Array.isArray(cell) || cell.length !== 2 || !Number.isInteger(cell[0]) || !Number.isInteger(cell[1]) || cell[0] < 0 || cell[1] < 0 || cell[0] >= (Array.isArray(viz.rows) ? viz.rows.length : 0) || cell[1] >= (Array.isArray(viz.headers) ? viz.headers.length : 0)))) errs.push('visualization.steps.highlightCells: índices inválidos');
         checkText(step?.label, 'visualization.steps.label', FIELD_MAX_LEN.stepLabel, errs);
         checkText(step?.description, 'visualization.steps.description', FIELD_MAX_LEN.stepDescription, errs);
         if (step?.resultValue !== null && step?.resultValue !== undefined) {
-          checkText(step.resultValue, 'visualization.steps.resultValue', FIELD_MAX_LEN.stepResult, errs);
+          checkText(step.resultValue, 'visualization.steps.resultValue', Math.min(600, options.maxStepResultLength ?? FIELD_MAX_LEN.stepResult), errs);
         }
       }
     }

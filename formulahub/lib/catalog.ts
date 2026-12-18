@@ -20,7 +20,7 @@ export function mapDbOperation(row: Pick<Operation, 'id' | 'name' | 'category' |
 }
 
 export function localize(op: Operation, locale: Locale): Operation {
-  const dict = locale === 'pt' ? undefined : (op.translations ?? dictionaries[op.id])?.[locale];
+  const dict = locale === 'pt' ? undefined : { ...dictionaries[op.id]?.[locale], ...op.translations?.[locale] };
   const text = (s: string) => dict && Object.hasOwn(dict, s) ? dict[s] : s;
   const viz = op.visualization ?? visualizations[op.id];
   const equivalents = { ...op.equivalents };
@@ -51,6 +51,6 @@ export const normalize = (value: string) => value.normalize('NFD').replace(/\p{M
 
 export function searchIndex(op: Operation) {
   const fields = [op.name, op.description, ...Object.values(op.equivalents).flatMap(eq=>[eq.syntax, eq.example])];
-  const dictionariesForOp = Object.values(op.translations ?? dictionaries[op.id] ?? {});
+  const dictionariesForOp = Object.values({ ...dictionaries[op.id], ...op.translations });
   return normalize([...fields, ...dictionariesForOp.flatMap(dict=>fields.map(key=>dict[key]))].join('\n'));
 }

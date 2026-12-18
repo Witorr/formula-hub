@@ -36,6 +36,17 @@ import { localize, mapDbOperation, normalize, searchIndex } from '@/lib/catalog'
 
 export function HomeClient({ initialDynamicOperations }: { initialDynamicOperations: Operation[] }) {
   const { t, locale } = useLocale();
+  const previousLocale = useRef(locale);
+  useEffect(() => {
+    if (previousLocale.current === locale) return;
+    previousLocale.current = locale;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const animations = Array.from(document.querySelectorAll('.fh-home main, .fh-footer'))
+      .map(element => element.animate([{ opacity: 0.65 }, { opacity: 1 }], {
+        duration: 220, easing: 'ease-out',
+      }));
+    return () => animations.forEach(animation => animation.cancel());
+  }, [locale]);
   // ── Estado ──────────────────────────────────────────────────────────────────
   const [search, setSearchValue] = useState('');
   const [activeCategory, setActiveCategoryValue] = useState<string | null>(null);
@@ -45,6 +56,28 @@ export function HomeClient({ initialDynamicOperations }: { initialDynamicOperati
   const [vizState, setVizState] = useState<VizState | null>(null);
   const [isSpotlightOpen, setIsSpotlightOpen] = useState(false);
   const [dynamicOperations, setDynamicOperations] = useState<Operation[]>(initialDynamicOperations);
+  const [catalogCursor, setCatalogCursor] = useState<string | null>(initialDynamicOperations.length === 100 ? initialDynamicOperations[99].id : null);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState(false);
+  const loadMoreCatalog = async () => {
+    if (!catalogCursor || catalogLoading) return;
+    setCatalogLoading(true);
+    setCatalogError(false);
+    try {
+      // Keep original PT content and translation dictionaries for locale switches.
+      const response = await fetch(`/api/operations?cursor=${encodeURIComponent(catalogCursor)}&locale=pt`);
+      if (!response.ok) throw new Error();
+      const page = await response.json();
+      if (!page.success || !Array.isArray(page.data)) throw new Error();
+      setDynamicOperations(previous => {
+        const byId = new Map(previous.map(op => [op.id, op]));
+        for (const op of page.data as Operation[]) if (!byId.has(op.id)) byId.set(op.id, op);
+        return [...byId.values()];
+      });
+      setCatalogCursor(page.nextCursor);
+    } catch { setCatalogError(true); }
+    finally { setCatalogLoading(false); }
+  };
   const [searchIntent, setSearchIntent] = useState<'search' | 'generate'>('search');
   const [generation, setGeneration] = useState<GenerationState>({ status: 'idle' });
   const generationLock = useRef(false);
@@ -204,6 +237,7 @@ export function HomeClient({ initialDynamicOperations }: { initialDynamicOperati
   return (
     <MotionConfig reducedMotion="user">
     <div className="fh-home">
+
     <div inert={comparison.open || isSpotlightOpen || !!vizState || visualizerExiting}>
       <HomeHeader
         compareMode={comparison.open}
@@ -240,6 +274,11 @@ export function HomeClient({ initialDynamicOperations }: { initialDynamicOperati
         onGenerate={openGenerator}
       />
 
+    {catalogCursor && <div role="status" style={{ padding: '1rem', textAlign: 'center' }}>
+      <p>{t('Há mais fórmulas no catálogo. Carregue mais para incluí-las na busca e nos indicadores.')}</p>
+      <button className="fh-outline-button" disabled={catalogLoading} onClick={loadMoreCatalog}>{t(catalogLoading ? 'Carregando…' : 'Carregar mais fórmulas')}</button>
+      {catalogError && <p role="alert">{t('Não foi possível carregar. Tente novamente.')}</p>}
+    </div>}
       </main>
       <footer className="fh-footer"><div className="fh-content"><Brand /><p>{t("Feito de analistas para analistas.")}</p><small>© {new Date().getFullYear()} FormulaHub.</small></div></footer>
 
@@ -254,7 +293,7 @@ export function HomeClient({ initialDynamicOperations }: { initialDynamicOperati
       {vizState && (
         <FormulaVisualizer
           key={vizState.operation.id}
-          operation={vizState.operation}
+          operation={combinedOperations.find(op => op.id === vizState.operation.id) ?? vizState.operation}
           initialLanguage={vizState.language}
           onClose={closeVisualizer}
         />

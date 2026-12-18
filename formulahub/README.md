@@ -2,6 +2,12 @@
 
 # FormulaHub
 
+Controles de acesso público à IA, configuração de homologação e monitoramento
+estão documentados em [SECURITY.md](../SECURITY.md). Em produção, a geração
+requer Redis REST compartilhado (`UPSTASH_REDIS_REST_URL` e
+`UPSTASH_REDIS_REST_TOKEN`); preencher as variáveis da `.env.example` na
+hospedagem. Sem essa configuração, a geração responde temporariamente 503.
+
 ## Hub comparativo de fórmulas entre Excel, DAX, Power Fx, SQL e Python
 
 Encontre a equivalência de qualquer fórmula entre as principais linguagens de análise de dados — com exemplos práticos e visualização animada de cada operação.
@@ -70,3 +76,28 @@ formulahub/
 Edite [data/formulas.ts](data/formulas.ts) para adicionar novas operações — cada entrada precisa de sintaxe, descrição e exemplo para as 5 linguagens.
 
 Para adicionar visualização animada à nova fórmula, edite [data/visualizations.ts](data/visualizations.ts) com os dados da tabela e os passos da animação.
+
+## Internacionalização
+
+O seletor PT/EN/FR/ES atualiza interface, catálogo, comparação, exemplos e visualização. O idioma fica no cookie `fhLocale` por um ano e também é aplicado no HTML e nos metadados da próxima visita. Categorias e identificadores continuam estáveis no banco, com rótulos traduzidos na interface.
+
+As sete operações locais usam `data/translations.json`. As operações do PostgreSQL preservam o original em português e armazenam os dicionários EN/FR/ES em `OperationTranslation`, vinculados por operação e idioma. Trocar de idioma não faz chamadas de IA. Novas gerações tentam salvar os três idiomas; se a tradução estiver indisponível, o original é salvo e pode ser traduzido depois.
+
+Execute dentro de `formulahub`, com `DATABASE_URL` e `GEMINI_API_KEY` configuradas no `.env`:
+
+```bash
+# Somente diagnóstico: nenhuma escrita e nenhuma chamada de IA
+npm run i18n:catalog
+
+# Instala apenas a tabela complementar, preservando as tabelas existentes
+npm run i18n:catalog -- --init-schema
+
+# Traduz registros pendentes, sem sobrescrever os originais
+npm run i18n:catalog -- --apply
+```
+
+O preenchimento grava uma operação por transação e pode ser retomado após falhas. Dicionários com campos ausentes ou textos de origem alterados são considerados pendentes. Não é necessário executar `prisma db push` ou recriar o banco. O comando usa TypeScript das dependências de desenvolvimento; execute no ambiente de desenvolvimento/manutenção.
+
+**Texto e código têm regras diferentes:** Excel usa nomes de funções e separadores locais (por exemplo, PROCV/VLOOKUP/RECHERCHEV/BUSCARV). DAX, SQL, Python e Power Fx preservam palavras-chave e APIs; os identificadores dos exemplos precisam continuar coerentes com os dados demonstrados. A tradução atual usa a integração Gemini existente com saída estruturada e validação de formato e conteúdo. Essa validação não executa o código nem comprova sua equivalência semântica; novas fórmulas geradas precisam de revisão técnica.
+
+Para uma integração futura de tradução de prosa, [DeepL API Free](https://support.deepl.com/hc/en-us/articles/360020685720-Usage-count-and-billing-in-DeepL-API) oferece até 500.000 caracteres por mês; [LibreTranslate](https://docs.libretranslate.com/) pode ser executado gratuitamente em servidor próprio (a instância hospedada oficial exige chave paga). Essas APIs de texto não substituem a localização técnica das fórmulas. A gratuidade e os limites do Gemini dependem do projeto e do plano configurados; nenhuma nova assinatura foi adicionada.
