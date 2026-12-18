@@ -21,6 +21,7 @@ model GeneratedOperation {
   llmProvider String
 
   equivalents   GeneratedEquivalent[]
+  translations  OperationTranslation[]
   visualization GeneratedVisualization?
 
   createdAt   DateTime @default(now())
@@ -63,4 +64,14 @@ model GeneratedVizStep {
 
   visualizationId String
   visualization   GeneratedVisualization @relation(fields: [visualizationId], references: [id], onDelete: Cascade)
+}
+
+// Text keyed by original field value, shared across equivalent and visualization rows.
+model OperationTranslation {
+  operationId String
+  locale      String
+  content     Json
+  operation   GeneratedOperation @relation(fields: [operationId], references: [id], onDelete: Cascade)
+
+  @@id([operationId, locale])
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale } from '@/components/LocaleProvider';
 import { useState, useEffect, useCallback, useId } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { X } from 'lucide-react';
@@ -117,6 +118,7 @@ function Scene({
   language: Language;
   formula: string;
 }) {
+  const { t } = useLocale();
   const cfg = LANG_CONFIG[language];
   const step = viz.steps[stepIndex];
   const isExcel = language === 'Excel';
@@ -223,7 +225,7 @@ function Scene({
           `}
           style={{ transition: 'opacity 0.5s, transform 0.5s' }}
         >
-          <span className="text-zinc-500 text-xs shrink-0">Resultado →</span>
+          <span className="text-zinc-500 text-xs shrink-0">{t("Resultado →")}</span>
           <span className={`font-mono font-bold text-sm ${cfg.accentText}`}>
             {step.resultValue}
           </span>
@@ -252,6 +254,7 @@ function StepPanel({
   onPause: () => void;
   onStep: (i: number) => void;
 }) {
+  const { t } = useLocale();
   const cfg = LANG_CONFIG[language];
   const step = viz.steps[stepIndex];
   const total = viz.steps.length;
@@ -262,7 +265,7 @@ function StepPanel({
       <div>
         <div className="flex flex-wrap items-center gap-2 mb-3">
           <span className={`text-xs font-semibold px-2 py-0.5 rounded-full bg-zinc-800 shrink-0 ${cfg.accentText}`}>
-            Passo {stepIndex + 1} / {total}
+            {t("Passo")} {stepIndex + 1} / {total}
           </span>
           <span className="text-xs font-semibold text-zinc-300 break-words">{step.label}</span>
         </div>
@@ -282,7 +285,7 @@ function StepPanel({
             <button
               key={i}
               onClick={() => onStep(i)}
-              aria-label={`Ir para etapa ${i + 1}`}
+              aria-label={t("Ir para etapa {0}", i + 1)}
               aria-current={i === stepIndex ? 'step' : undefined}
               className={`
                 h-1.5 rounded-full transition-all duration-300
@@ -295,7 +298,7 @@ function StepPanel({
           {/* Voltar */}
           <button
             onClick={() => onStep(Math.max(0, stepIndex - 1))}
-            aria-label="Etapa anterior"
+            aria-label={t("Etapa anterior")}
             disabled={stepIndex === 0}
             className="w-7 h-7 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-30 flex items-center justify-center transition-colors"
           >
@@ -306,7 +309,7 @@ function StepPanel({
           {/* Play / Pause */}
           <button
             onClick={playing ? onPause : onPlay}
-            aria-label={playing ? 'Pausar demonstração' : 'Reproduzir demonstração'}
+            aria-label={playing ? t("Pausar demonstração") : t("Reproduzir demonstração")}
             className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${cfg.playbackBg} hover:opacity-80`}
           >
             {playing ? (
@@ -323,7 +326,7 @@ function StepPanel({
           {/* Avançar */}
           <button
             onClick={() => onStep(Math.min(total - 1, stepIndex + 1))}
-            aria-label="Próxima etapa"
+            aria-label={t("Próxima etapa")}
             disabled={stepIndex === total - 1}
             className="w-7 h-7 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-30 flex items-center justify-center transition-colors"
           >
@@ -339,11 +342,11 @@ function StepPanel({
 
       {/* Sobre a operação */}
       <div className="space-y-1">
-        <p className="text-xs text-zinc-600 uppercase tracking-wider">O que faz</p>
+        <p className="text-xs text-zinc-600 uppercase tracking-wider">{t("O que faz")}</p>
         <p className="text-xs text-zinc-500 leading-relaxed break-words">
           {step.resultValue !== undefined
-            ? `Esta fórmula retorna o valor ${step.resultValue}.`
-            : 'Prossiga pelos passos para ver o resultado final.'}
+            ? t("Esta fórmula retorna o valor {0}.", step.resultValue)
+            : t("Prossiga pelos passos para ver o resultado final.")}
         </p>
       </div>
     </div>
@@ -359,6 +362,7 @@ interface FormulaVisualizerProps {
 }
 
 export function FormulaVisualizer({ operation, initialLanguage, onClose }: FormulaVisualizerProps) {
+  const { t } = useLocale();
   const [activeLang, setActiveLang] = useState<Language>(initialLanguage);
   const [stepIndex, setStepIndex] = useState(0);
   const [playbackRequested, setPlaying] = useState(true);
@@ -409,8 +413,8 @@ export function FormulaVisualizer({ operation, initialLanguage, onClose }: Formu
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
         <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 text-zinc-400 text-sm">
-          Visualização não disponível para esta fórmula.
-          <button onClick={onClose} className="block mt-4 text-xs text-zinc-600 hover:text-zinc-400">Fechar</button>
+          {t("Visualização não disponível para esta fórmula.")}
+          <button onClick={onClose} className="block mt-4 text-xs text-zinc-600 hover:text-zinc-400">{t("Fechar")}</button>
         </div>
       </div>
     );
@@ -421,9 +425,9 @@ export function FormulaVisualizer({ operation, initialLanguage, onClose }: Formu
       <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
       <motion.div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="fh-visualizer-shell relative w-full max-w-5xl border rounded-[20px] overflow-hidden shadow-2xl flex flex-col" style={{ maxHeight: '90dvh' }} initial={{ y: reduced ? 0 : 18, scale: reduced ? 1 : .98 }} animate={{ y: 0, scale: 1 }} exit={{ y: reduced ? 0 : 10, scale: reduced ? 1 : .99 }} transition={{ duration: reduced ? 0 : .25, ease: [.22, 1, .36, 1] }}>
         <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:px-6 border-b border-white/10 shrink-0">
-          <div className="min-w-0 flex-1"><p className="text-xs text-violet-200/60">Visualizador · FormulaHub</p><h2 id={titleId} className="text-base font-medium text-white mt-1">{operation.name}</h2></div>
-          <button data-dialog-autofocus className="fh-icon-button text-violet-200 bg-white/5" onClick={onClose} aria-label="Fechar visualizador"><X size={18} /></button>
-          <div className="flex w-full sm:w-auto flex-wrap items-center gap-1 rounded-lg p-1 bg-white/5" role="group" aria-label="Linguagem da demonstração">
+          <div className="min-w-0 flex-1"><p className="text-xs text-violet-200/60">{t("Visualizador · FormulaHub")}</p><h2 id={titleId} className="text-base font-medium text-white mt-1">{operation.name}</h2></div>
+          <button data-dialog-autofocus className="fh-icon-button text-violet-200 bg-white/5" onClick={onClose} aria-label={t("Fechar visualizador")}><X size={18} /></button>
+          <div className="flex w-full sm:w-auto flex-wrap items-center gap-1 rounded-lg p-1 bg-white/5" role="group" aria-label={t("Linguagem da demonstração")}>
             {languages.map(language => <button key={language} aria-pressed={language === activeLang} onClick={() => { setActiveLang(language); setStepIndex(0); setExplicitPlay(false); setPlaying(true); }} className={`px-3 py-2 text-xs font-medium transition-colors ${language === activeLang ? `${LANG_CONFIG[language].accentText} bg-white/10` : 'text-violet-100/60 hover:text-white'}`}>{language}</button>)}
           </div>
         </div>

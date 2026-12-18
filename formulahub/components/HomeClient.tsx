@@ -11,6 +11,7 @@
  *   "Readability counts."
  */
 
+import { useLocale } from '@/components/LocaleProvider';
 import { useState, useMemo, useEffect, useRef, useCallback, useReducer } from 'react';
 import { operations, categories, Language, Operation } from '@/data/formulas';
 import { ComparisonWorkspace } from '@/components/comparison/ComparisonWorkspace';
@@ -29,30 +30,12 @@ import { FORMULAS_PER_PAGE } from '@/components/home/constants';
 
 type VizState = { operation: Operation; language: Language };
 
-// ─── Helpers de mapeamento de operações do banco ─────────────────────────────
-
-function mapDbOperation(dbOp: any): Operation {
-  return {
-    id: dbOp.id,
-    name: dbOp.name,
-    category: dbOp.category,
-    description: dbOp.description,
-    equivalents: dbOp.equivalents.reduce((acc: any, eq: any) => {
-      acc[eq.language] = {
-        language: eq.language,
-        syntax: eq.syntax,
-        description: eq.description,
-        example: eq.example,
-      };
-      return acc;
-    }, {}),
-    visualization: dbOp.visualization,
-  };
-}
+import { localize, mapDbOperation, normalize, searchIndex } from '@/lib/catalog';
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 
 export function HomeClient({ initialDynamicOperations }: { initialDynamicOperations: Operation[] }) {
+  const { t, locale } = useLocale();
   // ── Estado ──────────────────────────────────────────────────────────────────
   const [search, setSearchValue] = useState('');
   const [activeCategory, setActiveCategoryValue] = useState<string | null>(null);
@@ -79,7 +62,7 @@ export function HomeClient({ initialDynamicOperations }: { initialDynamicOperati
   const formulasSectionRef = useRef<HTMLElement | null>(null);
 
   // ── Dados derivados (memoizados) ─────────────────────────────────────────────
-  const combinedOperations = useMemo(() => {
+  const originals = useMemo(() => {
     const byName = new Map<string, Operation>();
     for (const op of [...operations, ...dynamicOperations]) {
       const key = op.name.toLowerCase();
@@ -88,6 +71,9 @@ export function HomeClient({ initialDynamicOperations }: { initialDynamicOperati
     return Array.from(byName.values());
   }, [dynamicOperations]);
 
+  const combinedOperations = useMemo(() => originals.map(op => localize(op, locale)), [originals, locale]);
+  const index = useMemo(() => originals.map(searchIndex), [originals]);
+
   const allCategories = useMemo(() => {
     const seen = new Set<string>(categories);
     combinedOperations.forEach((op) => seen.add(op.category));
@@ -95,18 +81,9 @@ export function HomeClient({ initialDynamicOperations }: { initialDynamicOperati
   }, [combinedOperations]);
 
   const queryMatches = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return combinedOperations.filter((op) => {
-      const matchesSearch =
-        !q ||
-        op.name.toLowerCase().includes(q) ||
-        op.description.toLowerCase().includes(q) ||
-        Object.values(op.equivalents).some(
-          (e) => e.syntax.toLowerCase().includes(q) || e.example.toLowerCase().includes(q)
-        );
-      return matchesSearch;
-    });
-  }, [search, combinedOperations]);
+    const q = normalize(search);
+    return combinedOperations.filter((_, i) => !q || index[i].includes(q));
+  }, [search, combinedOperations, index]);
 
   const filtered = useMemo(() => queryMatches.filter(op => !activeCategory || op.category === activeCategory), [queryMatches, activeCategory]);
 
@@ -176,20 +153,27 @@ export function HomeClient({ initialDynamicOperations }: { initialDynamicOperati
     try {
       const res = await fetch('/api/generate-operation', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ searchQuery: query }),
+        body: JSON.stringify({ searchQuery: query, locale }),
       });
       const json = await res.json();
-      if (!res.ok || json.error) throw new Error(json.error || 'Não foi possível gerar a fórmula. Tente novamente.');
+      if (!res.ok || json.error) {
+        const message = res.status === 429 ? 'Limite da IA atingido. Tente novamente em instantes.'
+          : res.status === 504 ? 'A geração demorou demais. Tente novamente.'
+          : [400, 422].includes(res.status) ? 'Revise sua busca e tente novamente.'
+          : 'Não foi possível gerar a fórmula. Tente novamente.';
+        setGeneration({ status: 'error', query, message });
+        return;
+      }
       const operation = mapDbOperation(json.data);
       setDynamicOperations(prev => [operation, ...prev.filter(op => op.id !== operation.id && op.name.toLowerCase() !== operation.name.toLowerCase())]);
       setCurrentPage(1);
       setGeneration({ status: 'success', query, operation, source: json.source });
-    } catch (error) {
-      setGeneration({ status: 'error', query, message: error instanceof Error ? error.message : 'Não foi possível gerar a fórmula. Tente novamente.' });
+    } catch {
+      setGeneration({ status: 'error', query, message: 'Não foi possível gerar a fórmula. Tente novamente.' });
     } finally {
       generationLock.current = false;
     }
-  }, [search]);
+  }, [search, locale]);
 
   const handleSpotlightSelectFormula = useCallback((name: string) => {
     setSearch(name);
@@ -257,7 +241,7 @@ export function HomeClient({ initialDynamicOperations }: { initialDynamicOperati
       />
 
       </main>
-      <footer className="fh-footer"><div className="fh-content"><Brand /><p>Feito de analistas para analistas.</p><small>© {new Date().getFullYear()} FormulaHub.</small></div></footer>
+      <footer className="fh-footer"><div className="fh-content"><Brand /><p>{t("Feito de analistas para analistas.")}</p><small>© {new Date().getFullYear()} FormulaHub.</small></div></footer>
 
       </div>
 
@@ -285,7 +269,7 @@ export function HomeClient({ initialDynamicOperations }: { initialDynamicOperati
         filtered={filtered}
         intent={searchIntent}
         setIntent={setSearchIntent}
-        generation={generation}
+        generation={generation.status === 'success' ? { ...generation, operation: localize(generation.operation, locale) } : generation}
         onGenerate={handleGenerate}
         onResetGeneration={() => setGeneration({ status: 'idle' })}
         activeCategory={activeCategory}

@@ -1,4 +1,7 @@
 import { NextResponse } from 'next/server';
+import { targets, translate, type Source } from '@/lib/translate';
+import { readLocale } from '@/lib/locales';
+import { catalogInclude } from '@/lib/db-catalog';
 import prisma from '@/lib/prisma';
 import { generateDynamicFormula, LlmTimeoutError } from '@/lib/llm';
 import {
@@ -67,38 +70,37 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: validation.error }, { status: 400 });
   }
   const searchStr = validation.value;
+  const locale = readLocale((body as { locale?: unknown }).locale);
+  const requested = locale === 'pt' ? targets : [locale, ...targets.filter(item => item !== locale)];
 
   try {
     // 1. Cache lookup (exact match, case-sensitive — consistente com schema)
     const cachedOperation = await prisma.generatedOperation.findUnique({
       where: { searchQuery: searchStr },
-      include: {
-        equivalents: true,
-        visualization: { include: { steps: true } },
-      },
+      include: catalogInclude,
     });
 
     if (cachedOperation) {
-      // Defesa em profundidade: revalida o conteúdo cacheado.
-      // Se um registro antigo (gerado antes desta defesa) contiver URLs,
-      // HTML, categoria/linguagem fora do enum ou tamanho anômalo, ele é
-      // descartado e regerado. Auto-limpeza progressiva do cache poluído.
       const cachedCheck = validateLlmOutput(cachedOpToValidatableShape(cachedOperation));
       if (cachedCheck.ok) {
+        const missing = targets.filter(key => !cachedOperation.translations.some(row => row.locale === key));
+        if (missing.length) {
+          const rows = await translate(cachedOperation as unknown as Source, missing);
+          await prisma.operationTranslation.createMany({
+            data: rows.map(row => ({ ...row, operationId: cachedOperation.id })), skipDuplicates: true,
+          });
+          cachedOperation.translations.push(...rows);
+        }
         return NextResponse.json({
           success: true,
           data: cachedOperation,
           source: 'database',
         });
       }
-      console.warn(
-        `[api-guard] Cache record id=${cachedOperation.id} searchQuery=${JSON.stringify(searchStr)} falhou validação: ${cachedCheck.error}. Removendo e regerando.`,
-      );
-      await prisma.generatedOperation.delete({ where: { id: cachedOperation.id } });
+      return NextResponse.json({ error: 'Registro inválido.' }, { status: 422 });
     }
 
-    // 2. Não encontrou (ou foi descartado) → gera via LLM
-    const opData = await generateDynamicFormula(searchStr);
+    const opData = await generateDynamicFormula(searchStr, 70000);
 
     // 2b. Valida output do LLM antes de qualquer escrita no DB.
     const outputCheck = validateLlmOutput(opData);
@@ -112,10 +114,12 @@ export async function POST(req: Request) {
       );
     }
 
-    // 3. Persiste estrutura relacional
+    // Persist the source and its translations atomically.
+    const translations = await translate(opData, requested);
     const newOp = await prisma.generatedOperation.create({
       data: {
         searchQuery: searchStr,
+        translations: { create: translations },
         name: opData.name,
         category: opData.category,
         description: opData.description,
@@ -146,10 +150,7 @@ export async function POST(req: Request) {
           },
         },
       },
-      include: {
-        equivalents: true,
-        visualization: { include: { steps: true } },
-      },
+      include: catalogInclude,
     });
 
     return NextResponse.json({ success: true, data: newOp, source: 'llm' });

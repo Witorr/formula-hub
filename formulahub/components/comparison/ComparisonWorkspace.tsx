@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale } from '@/components/LocaleProvider';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, LayoutGroup, motion, useAnimate, useReducedMotion } from 'motion/react';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
@@ -21,6 +22,7 @@ type Props = {
 };
 
 export function ComparisonWorkspace({ operations, state, dispatch, suspended, onClose, onVisualize }: Props) {
+  const { t } = useLocale();
   const operation = operations.find(operation => operation.id === state.operationId) || operations[0];
   const [closing, setClosing] = useState(false);
   const closingRequested = useRef(false);
@@ -86,33 +88,33 @@ export function ComparisonWorkspace({ operations, state, dispatch, suspended, on
     <motion.div className="fh-comparison-backdrop" variants={{ hidden: { opacity: 0, backdropFilter: 'blur(0px)' }, visible: { opacity: 1, backdropFilter: 'blur(8px)' } }} transition={{ duration: reduced ? 0 : .23 }} onClick={requestClose} aria-hidden="true" />
     <motion.div ref={dialog} role="dialog" aria-modal={suspended ? undefined : true} aria-labelledby={titleId} tabIndex={-1} inert={suspended || closing} layoutRoot className="fh-comparison-shell" variants={{ hidden: { opacity: 0 }, visible: { opacity: 1 } }} transition={{ duration: reduced ? 0 : .2 }}>
       <header className="fh-comparison-heading">
-        <div className="fh-comparison-brand"><span><Image src="/assets/rebrand/formula-mark.svg" alt="" width={27} height={27} /></span><div><h2 id={titleId}>Uma fórmula, múltiplas linguagens.</h2><p role="status" aria-live="polite">{active.length} {active.length === 1 ? 'linguagem em comparação' : 'linguagens em comparação'} · {available} disponíveis</p></div></div>
-        <div className="fh-comparison-actions"><button className="fh-outline-button" disabled={closing || !operation} aria-expanded={state.expanded} aria-controls="fh-comparison-cards" onClick={toggleExpanded}>{state.expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}{state.expanded ? 'Recolher' : 'Expandir'}</button><button data-dialog-autofocus className="fh-icon-button" onClick={requestClose} aria-label="Fechar comparação" disabled={closing}><X size={19} /></button></div>
+        <div className="fh-comparison-brand"><span><Image src="/assets/rebrand/formula-mark.svg" alt="" width={27} height={27} /></span><div><h2 id={titleId}>{t("Uma fórmula, múltiplas linguagens.")}</h2><p role="status" aria-live="polite">{active.length} {active.length === 1 ? t("linguagem em comparação") : t("linguagens em comparação")} · {available} {t("disponíveis")}</p></div></div>
+        <div className="fh-comparison-actions"><button className="fh-outline-button" disabled={closing || !operation} aria-expanded={state.expanded} aria-controls="fh-comparison-cards" onClick={toggleExpanded}>{state.expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}{state.expanded ? t("Recolher") : t("Expandir")}</button><button data-dialog-autofocus className="fh-icon-button" onClick={requestClose} aria-label={t("Fechar comparação")} disabled={closing}><X size={19} /></button></div>
       </header>
       <motion.div className="fh-comparison-scroll" layoutScroll>
         {operation ? <div className="fh-comparison-body">
           <motion.div className="fh-comparison-sidebar" initial={{ opacity: 0, x: reduced ? 0 : -6 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: reduced ? 0 : .25, delay: reduced ? 0 : .2 }}><LanguageRail state={state} operation={operation} buttons={railButtons} onToggle={toggle} disabled={closing || suspended} /></motion.div>
           <div ref={area} className="fh-comparison-area">
             <motion.div ref={anchor} className="fh-comparison-anchor" style={{ opacity: 0 }} exit={{ opacity: 0, scale: reduced ? 1 : .9, y: reduced ? 0 : -8 }} transition={{ duration: reduced ? 0 : .18 }}>
-              <div className="fh-comparison-root"><span aria-hidden="true">ƒ(x)</span><div><p>OPERAÇÃO PRINCIPAL</p><strong>{operation.name}</strong></div></div>
-              <label className="sr-only" htmlFor="fh-comparison-operation">Selecionar outra operação para comparar</label><select id="fh-comparison-operation" value={operation.id} onChange={event => {
+              <div className="fh-comparison-root"><span aria-hidden="true">ƒ(x)</span><div><p>{t("OPERAÇÃO PRINCIPAL")}</p><strong>{operation.name}</strong></div></div>
+              <label className="sr-only" htmlFor="fh-comparison-operation">{t("Selecionar outra operação para comparar")}</label><select id="fh-comparison-operation" value={operation.id} onChange={event => {
                 const next = operations.find(item => item.id === event.target.value);
                 setFolding(!!next && !selectedImplementations(state, next).length && !!area.current?.querySelector('[data-compare-shell]'));
                 dispatch({ type: 'operation', id: event.target.value });
               }} disabled={closing}>{operations.map(operation => <option key={operation.id} value={operation.id}>{operation.name}</option>)}</select>
             </motion.div>
-            {state.selected.some(language => !operation.equivalents[language]) && <p className="fh-comparison-unavailable" role="status">Sem implementação nesta operação: {state.selected.filter(language => !operation.equivalents[language]).join(', ')}. Sua seleção será retomada quando disponível.</p>}
+            {state.selected.some(language => !operation.equivalents[language]) && <p className="fh-comparison-unavailable" role="status">{t("Sem implementação nesta operação:")} {state.selected.filter(language => !operation.equivalents[language]).join(', ')}{t(". Sua seleção será retomada quando disponível.")}</p>}
             <svg ref={svg} className="fh-comparison-connections" aria-hidden="true" preserveAspectRatio="none" />
             <LayoutGroup id="formula-comparison"><div id="fh-comparison-cards" className="fh-comparison-cards" data-count={shown.length}>
               <AnimatePresence mode="popLayout" onExitComplete={() => { setFolding(false); if (closingRequested.current) onClose(); }}>
                 {shown.map((language, index) => <ComparisonCard key={language} operation={operation} language={language} anchor={anchor} delay={opening ? .3 + index * .075 : state.pending[language] === 'adding' ? 0 : index * .06} movement={movement} onSettled={settled} onRemove={remove} onVisualize={onVisualize} />)}
               </AnimatePresence>
             </div></LayoutGroup>
-            {!shown.length && !closing && !folding && <div className="fh-comparison-empty"><p>{state.expanded ? 'Selecione uma linguagem para desdobrar esta operação.' : 'A operação está recolhida. Suas linguagens continuam selecionadas.'}</p>{!state.expanded && <button className="fh-outline-button" onClick={toggleExpanded}>Expandir linguagens</button>}</div>}
+            {!shown.length && !closing && !folding && <div className="fh-comparison-empty"><p>{state.expanded ? t("Selecione uma linguagem para desdobrar esta operação.") : t("A operação está recolhida. Suas linguagens continuam selecionadas.")}</p>{!state.expanded && <button className="fh-outline-button" onClick={toggleExpanded}>{t("Expandir linguagens")}</button>}</div>}
           </div>
-        </div> : <div className="fh-comparison-empty">Não há operações disponíveis para comparação.</div>}
+        </div> : <div className="fh-comparison-empty">{t("Não há operações disponíveis para comparação.")}</div>}
       </motion.div>
-      <p className="fh-comparison-footnote">Diferentes linguagens. A mesma lógica.<span>Selecione os ícones para adicionar ou remover implementações.</span></p>
+      <p className="fh-comparison-footnote">{t("Diferentes linguagens. A mesma lógica.")}<span>{t("Selecione os ícones para adicionar ou remover implementações.")}</span></p>
     </motion.div>
   </motion.div>;
 }

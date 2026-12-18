@@ -2,9 +2,19 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import './home.css';
 
-export const metadata: Metadata = {
-  title: 'FormulaHub — Seu Glossário de Fórmulas Ativas',
-  description: 'Glossário comparativo de fórmulas entre Excel, DAX, Power Fx, SQL e Python. Encontre equivalências, compare sintaxes e visualize fórmulas em ação.',
+import { cookies } from 'next/headers';
+import { readLocale, pageInfo } from '@/lib/locales';
+import { LocaleProvider } from '@/components/LocaleProvider';
+
+async function currentLocale() {
+  return readLocale((await cookies()).get('fhLocale')?.value);
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { ...pageInfo[await currentLocale()], ...assets };
+}
+
+const assets = {
   icons: {
     icon: [
       { url: '/assets/favicon/favicon.ico', sizes: 'any' },
@@ -20,9 +30,10 @@ export const viewport: Viewport = {
   themeColor: '#8b5cf6',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = await currentLocale();
   return (
-    <html lang="pt-BR" className="dark">
+    <html lang={locale === 'pt' ? 'pt-BR' : locale} className="dark">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

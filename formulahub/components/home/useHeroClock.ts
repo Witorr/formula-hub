@@ -2,7 +2,7 @@
 
 import { useEffect, type RefObject } from 'react';
 
-/** One seekable clock drives words, icon motion and the gradient crossfade. */
+/** Keep each word, icon and gradient on the same timeline. */
 export function useHeroClock(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const root = ref.current;
@@ -12,14 +12,15 @@ export function useHeroClock(ref: RefObject<HTMLElement | null>) {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const slot = 3000;
     const duration = slot * words.length;
-    const clock = root.animate([{ opacity: 1 }, { opacity: 1 }], { duration: 86400000, iterations: Infinity });
+    let elapsed = 0;
+    let started = 0;
+    let timer = 0;
     let frame = 0;
     let visible = true;
     const clamp = (n: number) => Math.min(1, Math.max(0, n));
     const easeOut = (n: number) => 1 - Math.pow(1 - clamp(n), 3);
     const easeIn = (n: number) => Math.pow(clamp(n), 3);
-    const draw = () => {
-      const time = Number(clock.currentTime || 0);
+    const draw = (time: number) => {
       const loop = time % duration;
       words.forEach((word, index) => {
         const local = (loop - index * slot + duration) % duration;
@@ -43,19 +44,40 @@ export function useHeroClock(ref: RefObject<HTMLElement | null>) {
         panels[index].style.transform = `translate(${Math.sin(time / 13000 + index) * 2.2}%, ${Math.cos(time / 16000 + index) * 1.6}%) scale(1.08)`;
       });
     };
-    const tick = () => { draw(); frame = requestAnimationFrame(tick); };
-    const sync = () => {
+    const tick = (now: number) => {
+      draw(elapsed + Math.max(0, now - started));
+      frame = requestAnimationFrame(tick);
+    };
+    const stop = () => {
+      if (frame || timer) elapsed += performance.now() - started;
       cancelAnimationFrame(frame);
-      if (motion.matches) {
-        clock.pause();
-        words.forEach((word, index) => {
-          word.style.opacity = index === 0 ? '1' : '0';
-          word.querySelector<HTMLElement>('.fh-cycle-word')!.removeAttribute('style');
-          word.querySelector<HTMLElement>('.fh-cycle-icon')!.style.cssText = '';
-          panels[index].removeAttribute('style');
-        });
-      } else if (document.hidden || !visible) clock.pause();
-      else { clock.play(); tick(); }
+      window.clearTimeout(timer);
+      frame = timer = 0;
+    };
+    const showStill = () => {
+      const time = elapsed + performance.now() - started;
+      const current = Math.floor(time / slot) % words.length;
+      words.forEach((word, index) => {
+        word.style.opacity = index === current ? '1' : '0';
+        panels[index].style.opacity = word.style.opacity;
+      });
+      timer = window.setTimeout(showStill, slot - time % slot);
+    };
+    const sync = () => {
+      stop();
+      if (document.hidden || !visible) return;
+      started = performance.now();
+      if (!motion.matches) {
+        frame = requestAnimationFrame(tick);
+        return;
+      }
+      // Reduced motion keeps the sequence, without travel, rotation or blur.
+      words.forEach((word, index) => {
+        word.querySelector('.fh-cycle-word')?.removeAttribute('style');
+        word.querySelector('.fh-cycle-icon')?.removeAttribute('style');
+        panels[index].removeAttribute('style');
+      });
+      showStill();
     };
     const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); });
     observer.observe(root);
@@ -63,8 +85,7 @@ export function useHeroClock(ref: RefObject<HTMLElement | null>) {
     motion.addEventListener('change', sync);
     sync();
     return () => {
-      cancelAnimationFrame(frame);
-      clock.cancel();
+      stop();
       observer.disconnect();
       document.removeEventListener('visibilitychange', sync);
       motion.removeEventListener('change', sync);

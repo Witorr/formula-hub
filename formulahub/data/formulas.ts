@@ -10,6 +10,7 @@ export interface FormulaExample {
 import { OperationViz } from '@/data/visualizations';
 
 export interface Operation {
+  translations?: Partial<Record<"en" | "fr" | "es", Record<string, string>>>;
   id: string;
   name: string;
   category: string;

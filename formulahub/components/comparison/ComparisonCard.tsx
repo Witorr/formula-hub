@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale } from '@/components/LocaleProvider';
 import { forwardRef, useEffect, useId, useRef, type RefObject } from 'react';
 import { AnimatePresence, motion, useAnimate, usePresence, useReducedMotion } from 'motion/react';
 import { Play, X } from 'lucide-react';
@@ -23,6 +24,7 @@ type Props = {
 
 /** Layout projection belongs to the outer wrapper; explosion transforms to the shell. */
 export const ComparisonCard = forwardRef<HTMLDivElement, Props>(function ComparisonCard({ operation, language, anchor, delay, movement, onSettled, onRemove, onVisualize }, ref) {
+  const { t } = useLocale();
   const [scope, animate] = useAnimate<HTMLDivElement>();
   const [isPresent, safeToRemove] = usePresence();
   const reduced = useReducedMotion();
@@ -74,12 +76,12 @@ export const ComparisonCard = forwardRef<HTMLDivElement, Props>(function Compari
   return <motion.div ref={ref} layout={reduced ? false : 'position'} className="fh-compare-position" onLayoutAnimationStart={() => movement.start(`layout:${language}`)} onLayoutAnimationComplete={() => movement.end(`layout:${language}`)} transition={{ layout: { type: 'spring', stiffness: 240, damping: 30 } }}>
     <div ref={scope} className="fh-compare-card" data-compare-shell data-language={language} style={{ opacity: 0, transformOrigin: '50% 0%' }}>
       <article data-compare-content style={{ opacity: 0 }} aria-labelledby={id}>
-        <header className="fh-compare-card-heading"><div><h3 id={id}>{language}</h3><p>{operation.category} · {LANGUAGE_LABELS[language]}</p></div></header>
+        <header className="fh-compare-card-heading"><div><h3 id={id}>{language}</h3><p>{t(operation.category)} · {LANGUAGE_LABELS[language]}</p></div></header>
         <AnimatePresence initial={false} mode="wait"><motion.div key={operation.id} initial={{ opacity: 0, y: reduced ? 0 : 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: reduced ? 0 : -4 }} transition={{ duration: reduced ? 0 : .14 }}>
           <LanguagePanel operation={operation} language={language} />
-          {hasVisualization && <div className="fh-compare-card-actions"><button className="fh-button" onClick={() => onVisualize(operation, language)}><Play size={13} aria-hidden="true" />Ver em ação</button></div>}
+          {hasVisualization && <div className="fh-compare-card-actions"><button className="fh-button" onClick={() => onVisualize(operation, language)}><Play size={13} aria-hidden="true" />{t("Ver em ação")}</button></div>}
         </motion.div></AnimatePresence>
-        <div className="fh-compare-signature"><span className="fh-compare-orb" aria-hidden="true"><LanguageIcon language={language} /></span><button className="fh-compare-remove" onClick={() => onRemove(language)} aria-label={`Remover ${language} da comparação`} title={`Remover ${language}`}><X size={12} aria-hidden="true" /></button></div>
+        <div className="fh-compare-signature"><span className="fh-compare-orb" aria-hidden="true"><LanguageIcon language={language} /></span><button className="fh-compare-remove" onClick={() => onRemove(language)} aria-label={t("Remover {0} da comparação", language)} title={t("Remover {0}", language)}><X size={12} aria-hidden="true" /></button></div>
       </article>
     </div>
   </motion.div>;
