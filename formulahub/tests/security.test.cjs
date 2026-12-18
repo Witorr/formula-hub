@@ -118,6 +118,7 @@ test('Vercel Marketplace credentials work and partial explicit pairs never mix d
 test('route enforces real guards before provider/database writes and releases jobs after failures', async () => {
   for (const scenario of ['oversized', 'rate', 'budget', 'busy', 'unavailable', 'provider']) {
     let generated = 0, written = 0, released = 0;
+    const logged = [];
     const guard = load('lib/api-guard.ts');
     const body = load('lib/request-body.ts');
     const classes = load('lib/security-store.ts');
@@ -134,6 +135,8 @@ test('route enforces real guards before provider/database writes and releases jo
       reserveAiCalls: async () => { if (scenario === 'budget') throw new classes.AiBudgetError(); },
     };
     const deps = {
+      'node:crypto': require('node:crypto'),
+      '@/lib/generation-diagnostics': load('lib/generation-diagnostics.ts'),
       'next/server': { NextResponse: { json: (data, options) => ({ data, status: options?.status || 200 }) } },
       '@/lib/api-guard': guard, '@/lib/request-body': body, '@/lib/security-store': store,
       '@/lib/locales': { readLocale: () => 'pt' }, '@/lib/db-catalog': { catalogInclude: {} },
@@ -144,14 +147,33 @@ test('route enforces real guards before provider/database writes and releases jo
     const route = load('app/api/generate-operation/route.ts', {}, { require: name => {
       if (!Object.hasOwn(deps, name)) throw new Error(name);
       return deps[name];
-    }, console: { warn() {}, error() {} } });
+    }, console: { warn() {}, error(event) { logged.push(event); } } });
     const req = request(JSON.stringify({ searchQuery: 'Somar', ...(scenario === 'oversized' ? { padding: 'x'.repeat(5000) } : {}) }), { origin: 'https://site.test' });
     const result = await route.POST(req);
     assert.equal(result.status, { oversized: 413, rate: 429, budget: 429, busy: 429, unavailable: 503, provider: 500 }[scenario], scenario);
     assert.equal(written, 0);
     assert.equal(generated, scenario === 'provider' ? 1 : 0);
     assert.equal(released, ['budget', 'provider'].includes(scenario) ? 1 : 0);
+    if (scenario === 'provider') {
+      assert.equal(logged[0].stage, 'provider_generation');
+      assert.equal(result.data.requestId, logged[0].requestId);
+    }
+    if (scenario === 'unavailable') assert.equal(logged[0].stage, 'rate_limit');
   }
+});
+
+test('generation diagnostics record only safe error identifiers and status codes', () => {
+  const { generationFailure } = load('lib/generation-diagnostics.ts');
+  const error = Object.assign(new Error('secret prompt and credentials'), { code: 'P2024', status: 503, secret: 'private-token' });
+  const event = generationFailure(error, 'cache_read', 'request-id');
+  assert.equal(event.code, 'P2024');
+  assert.equal(event.upstreamStatus, 503);
+  assert.ok(!JSON.stringify(event).includes('secret'));
+  assert.ok(!JSON.stringify(event).includes('private-token'));
+  const unsafe = generationFailure({ name: 'https://private.test/key', code: 'token with spaces', status: Infinity }, 'database_save', 'id');
+  assert.equal(unsafe.kind, undefined);
+  assert.equal(unsafe.code, undefined);
+  assert.equal(unsafe.upstreamStatus, undefined);
 });
 
 test('catalog queries have bounded pages and a deterministic continuation cursor', async () => {

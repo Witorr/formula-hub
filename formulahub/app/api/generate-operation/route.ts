@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
+import { generationFailure } from '@/lib/generation-diagnostics';
 import { targets, translate, missingTranslations, sourceValidationOptions, type Source } from '@/lib/translate';
 import { readLocale } from '@/lib/locales';
 import { catalogInclude } from '@/lib/db-catalog';
@@ -44,6 +46,8 @@ function cachedOpToValidatableShape(cached: any) {
 }
 
 export async function POST(req: Request) {
+  const requestId = randomUUID();
+  let stage = 'origin';
   let release: (() => Promise<void>) | undefined;
   try {
     if (!isOriginAllowed(req)) {
@@ -51,6 +55,7 @@ export async function POST(req: Request) {
     }
 
     const ip = getClientIp(req);
+    stage = 'rate_limit';
     const rl = await takeRequestToken(ip);
     if (!rl.ok) {
       return NextResponse.json(
@@ -77,14 +82,17 @@ export async function POST(req: Request) {
     const locale = readLocale((body as { locale?: unknown }).locale);
     const requested = locale === 'pt' ? targets : [locale, ...targets.filter(item => item !== locale)];
 
+    stage = 'generation_lock';
     release = await acquireGeneration(searchStr);
     // 1. Cache lookup (exact match, case-sensitive — consistente com schema)
+    stage = 'cache_read';
     const cachedOperation = await prisma.generatedOperation.findUnique({
       where: { searchQuery: searchStr },
       include: catalogInclude,
     });
 
     if (cachedOperation) {
+      stage = 'cache_validation';
       const cachedCheck = validateLlmOutput(cachedOpToValidatableShape(cachedOperation), sourceValidationOptions(cachedOperation as unknown as Source));
       if (cachedCheck.ok) {
         const missing = missingTranslations(cachedOperation as unknown as Source & { translations: {locale: string; content: unknown}[] });
@@ -97,8 +105,8 @@ export async function POST(req: Request) {
               create: { ...row, operationId: cachedOperation.id }, update: { content: row.content },
             })));
             cachedOperation.translations = [...cachedOperation.translations.filter(row => !missing.includes(row.locale as typeof targets[number])), ...rows];
-          } catch {
-            console.warn('Translation unavailable; serving the saved source operation.');
+          } catch (error) {
+            console.warn(generationFailure(error, 'cached_translation', requestId));
           }
         }
         return NextResponse.json({
@@ -110,10 +118,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Registro inválido.' }, { status: 422 });
     }
 
+    stage = 'generation_budget';
     await reserveAiCalls(2); // One generation plus one multilingual translation.
+    stage = 'provider_generation';
     const opData = await generateDynamicFormula(searchStr, 70000);
 
     // 2b. Valida output do LLM antes de qualquer escrita no DB.
+    stage = 'output_validation';
     const outputCheck = validateLlmOutput(opData);
     if (!outputCheck.ok) {
       console.warn('[api-guard] LLM output rejected by validation.');
@@ -127,9 +138,10 @@ export async function POST(req: Request) {
     let translations: Awaited<ReturnType<typeof translate>> = [];
     try {
       translations = await translate(opData, requested);
-    } catch {
-      console.warn('Translation unavailable; saving the source for a later backfill.');
+    } catch (error) {
+      console.warn(generationFailure(error, 'new_translation', requestId));
     }
+    stage = 'database_save';
     const newOp = await prisma.generatedOperation.create({
       data: {
         searchQuery: searchStr,
@@ -169,14 +181,14 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: true, data: newOp, source: 'llm' });
   } catch (error: any) {
+    console.error(generationFailure(error, stage, requestId));
     if (error instanceof SecurityUnavailableError) {
-      return NextResponse.json({ error: 'A geração está temporariamente indisponível. Tente novamente em instantes.' }, { status: 503, headers: { 'Retry-After': '30' } });
+      return NextResponse.json({ error: 'A geração está temporariamente indisponível. Tente novamente em instantes.', requestId }, { status: 503, headers: { 'Retry-After': '30' } });
     }
     if (error instanceof AiBudgetError || error instanceof GenerationBusyError) {
       const retry = error instanceof GenerationBusyError ? '5' : '3600';
       return NextResponse.json({ error: 'Limite da IA atingido. Tente novamente em instantes.' }, { status: 429, headers: { 'Retry-After': retry } });
     }
-    console.error('Generation request failed.', { kind: error?.name, status: error?.status ?? error?.cause?.status ?? null });
 
     if (error instanceof LlmTimeoutError) {
       return NextResponse.json(
@@ -196,7 +208,7 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json(
-      { error: 'Não foi possível gerar a operação no momento.' },
+      { error: 'Não foi possível gerar a operação no momento.', requestId },
       { status: 500 },
     );
   } finally { if (release) await release(); }

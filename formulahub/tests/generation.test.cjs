@@ -105,6 +105,8 @@ test('translation outages preserve both cached and newly generated operations', 
     const route = loadModule('app/api/generate-operation/route.ts', {}, {
       console: { warn() {}, error() {} },
       require: name => {
+        if (name === 'node:crypto') return require(name);
+        if (name === '@/lib/generation-diagnostics') return loadModule('lib/generation-diagnostics.ts');
         if (name === 'next/server') return { NextResponse: { json: (body, options) => ({ body, status: options?.status || 200 }) } };
         if (name === '@/lib/translate') return { targets: ['en', 'fr', 'es'], missingTranslations: () => ['en'], sourceValidationOptions: () => ({}), translate: async () => { throw new Error('Provider unavailable'); } };
         if (name === '@/lib/request-body') return { readGenerationBody: req => req.json(), RequestBodyError: class extends Error {} };

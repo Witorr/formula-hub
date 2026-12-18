@@ -85,7 +85,7 @@ dependência de desenvolvimento explícita.
 
 ## Verificação após as correções
 
-- 43 testes automatizados, incluindo bloqueio antes de chamadas/escritas,
+- 44 testes automatizados, incluindo bloqueio antes de chamadas/escritas,
   retorno de cotas, orçamento, locks, esquema e paginação.
 - TypeScript sem erros e build de produção aprovado em cópia temporária.
 - Testes HTTP contra esse build: origem externa 403, Redis não configurado
@@ -96,3 +96,9 @@ dependência de desenvolvimento explícita.
   de vulnerabilidades ou de segurança da implantação.
 - Redis real, Gemini real, banco de homologação e execuções do GitHub Actions
   ainda precisam de validação no ambiente configurado.
+
+Falhas inesperadas da geração registram `generation_failure` com referência da
+requisição, etapa, identificador do erro, código interno e status do provedor.
+Não são registrados prompts, mensagens brutas do provedor ou credenciais. As
+respostas 500/503 incluem a referência para correlação, mantendo a mensagem
+amigável na interface.
