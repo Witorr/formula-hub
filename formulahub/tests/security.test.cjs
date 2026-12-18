@@ -90,6 +90,21 @@ test('independent production instances use atomic Redis commands with hashed cli
   assert.ok(commands.filter(c => c[0] === 'EVAL').every(c => c[2] === 1));
 });
 
+test('Vercel Marketplace credentials work and partial explicit pairs never mix databases', async () => {
+  let contacted = 0;
+  const marketplace = { NODE_ENV: 'production', KV_REST_API_URL: 'https://redis.test', KV_REST_API_TOKEN: 'test-only' };
+  const overrides = { fetch: async (url, init) => {
+    contacted++;
+    assert.equal(String(url), 'https://redis.test/');
+    assert.equal(init.headers.Authorization, 'Bearer test-only');
+    return { ok: true, json: async () => ({ result: 0 }) };
+  } };
+  assert.equal((await load('lib/security-store.ts', marketplace, overrides).takeRequestToken('ip')).ok, true);
+  const partial = load('lib/security-store.ts', { ...marketplace, NODE_ENV: 'development', UPSTASH_REDIS_REST_URL: 'https://another.test' }, overrides);
+  await assert.rejects(partial.takeRequestToken('ip'), partial.SecurityUnavailableError);
+  assert.equal(contacted, 1);
+});
+
 test('route enforces real guards before provider/database writes and releases jobs after failures', async () => {
   for (const scenario of ['oversized', 'rate', 'budget', 'busy', 'unavailable', 'provider']) {
     let generated = 0, written = 0, released = 0;

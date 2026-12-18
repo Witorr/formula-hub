@@ -13,12 +13,20 @@ function positive(value: string | undefined, fallback: number) {
 const capacity = positive(process.env.RATE_LIMIT_CAPACITY, 8);
 const refill = positive(process.env.RATE_LIMIT_REFILL_PER_MIN, 4);
 const dailyBudget = positive(process.env.AI_DAILY_CALL_LIMIT, 500);
-const prefix = process.env.SECURITY_KEY_PREFIX || 'formulahub';
+const prefix = process.env.SECURITY_KEY_PREFIX || `formulahub:${process.env.VERCEL_ENV || process.env.NODE_ENV || 'development'}`;
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 
+function credentials() {
+  // Vercel Marketplace injects KV_* names. Never mix credentials from two
+  // different databases if only one half of an explicit Upstash pair is set.
+  if (process.env.UPSTASH_REDIS_REST_URL || process.env.UPSTASH_REDIS_REST_TOKEN) {
+    return { endpoint: process.env.UPSTASH_REDIS_REST_URL, token: process.env.UPSTASH_REDIS_REST_TOKEN };
+  }
+  return { endpoint: process.env.KV_REST_API_URL, token: process.env.KV_REST_API_TOKEN };
+}
+
 async function command(...args: (string | number)[]): Promise<unknown> {
-  const endpoint = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const { endpoint, token } = credentials();
   if (!endpoint || !token) throw new SecurityUnavailableError();
   try {
     const url = new URL(endpoint);
@@ -42,7 +50,8 @@ let localDay = '', localUsed = 0;
 function isLocalStore() {
   // Local memory is allowed only in development/test. Never silently downgrade
   // a production deployment after Redis fails or its configuration is missing.
-  return process.env.NODE_ENV !== 'production' && !process.env.UPSTASH_REDIS_REST_URL && !process.env.UPSTASH_REDIS_REST_TOKEN;
+  const { endpoint, token } = credentials();
+  return process.env.NODE_ENV !== 'production' && !endpoint && !token;
 }
 
 export async function takeRequestToken(ip: string): Promise<{ ok: boolean; retryAfterSec: number }> {

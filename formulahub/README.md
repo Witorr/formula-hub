@@ -7,6 +7,8 @@ estão documentados em [SECURITY.md](../SECURITY.md). Em produção, a geração
 requer Redis REST compartilhado (`UPSTASH_REDIS_REST_URL` e
 `UPSTASH_REDIS_REST_TOKEN`); preencher as variáveis da `.env.example` na
 hospedagem. Sem essa configuração, a geração responde temporariamente 503.
+A integração Upstash no Marketplace da Vercel injeta `KV_REST_API_URL` e
+`KV_REST_API_TOKEN`, também aceitos automaticamente pelo servidor.
 
 ## Hub comparativo de fórmulas entre Excel, DAX, Power Fx, SQL e Python
 

@@ -22,6 +22,10 @@ em nuvem ou configuração de monitoramento do Daybreak foi realizada.
   Todas as instâncias de produção devem compartilhar Redis e prefixo.
   Sem Redis ou em falha, produção responde 503 antes de chamar a IA.
   Desenvolvimento sem Redis usa memória e não oferece coordenação distribuída.
+  A integração Upstash pelo Marketplace da Vercel fornece `KV_REST_API_URL` e
+  `KV_REST_API_TOKEN`, aceitos como alternativa ao par `UPSTASH_REDIS_REST_*`.
+  Não preencher um par parcialmente: as credenciais de duas bases não se misturam.
+  Sem prefixo explícito, `VERCEL_ENV` separa produção, preview e desenvolvimento.
 - Só são aceitos IPs de um cabeçalho explicitamente confiável. Vercel usa
   `x-vercel-forwarded-for` quando `VERCEL=1`. Em infraestrutura própria, configurar
   `TRUSTED_CLIENT_IP_HEADER` somente se o proxy sobrescrever o cabeçalho e impedir
@@ -79,7 +83,7 @@ dependência de desenvolvimento explícita.
 
 ## Verificação após as correções
 
-- 42 testes automatizados, incluindo bloqueio antes de chamadas/escritas,
+- 43 testes automatizados, incluindo bloqueio antes de chamadas/escritas,
   retorno de cotas, orçamento, locks, esquema e paginação.
 - TypeScript sem erros e build de produção aprovado em cópia temporária.
 - Testes HTTP contra esse build: origem externa 403, Redis não configurado
