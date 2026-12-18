@@ -24,6 +24,8 @@ em nuvem ou configuração de monitoramento do Daybreak foi realizada.
   Desenvolvimento sem Redis usa memória e não oferece coordenação distribuída.
   A integração Upstash pelo Marketplace da Vercel fornece `KV_REST_API_URL` e
   `KV_REST_API_TOKEN`, aceitos como alternativa ao par `UPSTASH_REDIS_REST_*`.
+  A conexão com nome `FORMULA_HUB` também é aceita, através do par
+  `FORMULA_HUB_KV_REST_API_URL` e `FORMULA_HUB_KV_REST_API_TOKEN`.
   Não preencher um par parcialmente: as credenciais de duas bases não se misturam.
   Sem prefixo explícito, `VERCEL_ENV` separa produção, preview e desenvolvimento.
 - Só são aceitos IPs de um cabeçalho explicitamente confiável. Vercel usa

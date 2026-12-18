@@ -103,6 +103,16 @@ test('Vercel Marketplace credentials work and partial explicit pairs never mix d
   const partial = load('lib/security-store.ts', { ...marketplace, NODE_ENV: 'development', UPSTASH_REDIS_REST_URL: 'https://another.test' }, overrides);
   await assert.rejects(partial.takeRequestToken('ip'), partial.SecurityUnavailableError);
   assert.equal(contacted, 1);
+  const prefixed = {
+    ...marketplace,
+    FORMULA_HUB_KV_REST_API_URL: 'https://redis.test',
+    FORMULA_HUB_KV_REST_API_TOKEN: 'test-only',
+    KV_REST_API_URL: 'https://legacy.test', KV_REST_API_TOKEN: 'legacy-only',
+  };
+  assert.equal((await load('lib/security-store.ts', prefixed, overrides).takeRequestToken('ip')).ok, true);
+  const incomplete = load('lib/security-store.ts', { ...prefixed, FORMULA_HUB_KV_REST_API_TOKEN: '' }, overrides);
+  await assert.rejects(incomplete.takeRequestToken('ip'), incomplete.SecurityUnavailableError);
+  assert.equal(contacted, 2);
 });
 
 test('route enforces real guards before provider/database writes and releases jobs after failures', async () => {

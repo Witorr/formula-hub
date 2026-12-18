@@ -17,12 +17,18 @@ const prefix = process.env.SECURITY_KEY_PREFIX || `formulahub:${process.env.VERC
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 
 function credentials() {
-  // Vercel Marketplace injects KV_* names. Never mix credentials from two
-  // different databases if only one half of an explicit Upstash pair is set.
-  if (process.env.UPSTASH_REDIS_REST_URL || process.env.UPSTASH_REDIS_REST_TOKEN) {
-    return { endpoint: process.env.UPSTASH_REDIS_REST_URL, token: process.env.UPSTASH_REDIS_REST_TOKEN };
+  // Keep each provider/prefix pair together, including incomplete pairs.
+  // FORMULA_HUB is the connection name configured in the Vercel Marketplace.
+  for (const [urlName, tokenName] of [
+    ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'],
+    ['FORMULA_HUB_KV_REST_API_URL', 'FORMULA_HUB_KV_REST_API_TOKEN'],
+    ['KV_REST_API_URL', 'KV_REST_API_TOKEN'],
+  ]) {
+    if (process.env[urlName] || process.env[tokenName]) {
+      return { endpoint: process.env[urlName], token: process.env[tokenName] };
+    }
   }
-  return { endpoint: process.env.KV_REST_API_URL, token: process.env.KV_REST_API_TOKEN };
+  return { endpoint: undefined, token: undefined };
 }
 
 async function command(...args: (string | number)[]): Promise<unknown> {
