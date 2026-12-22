@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import './home.css';
+import './analytics.css';
 
 import { cookies } from 'next/headers';
 import { readLocale, pageInfo } from '@/lib/locales';
 import { LocaleProvider } from '@/components/LocaleProvider';
+import { AnalyticsConsent } from '@/components/AnalyticsConsent';
+import { analyticsEnabled } from '@/lib/analytics';
 
 async function currentLocale() {
   return readLocale((await cookies()).get('fhLocale')?.value);
@@ -43,7 +46,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
       </head>
       <body suppressHydrationWarning className="bg-zinc-950">
-        <LocaleProvider initial={locale}>{children}</LocaleProvider>
+        <LocaleProvider initial={locale}>
+          {children}
+          {analyticsEnabled(process.env) && <AnalyticsConsent measurementId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID!} />}
+        </LocaleProvider>
       </body>
     </html>
   );

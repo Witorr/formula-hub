@@ -2,6 +2,8 @@
 
 # FormulaHub
 
+Integração GA4, consentimento e publicação na Vercel: [guia de configuração](docs/google-analytics.md).
+
 Controles de acesso público à IA, configuração de homologação e monitoramento
 estão documentados em [SECURITY.md](../SECURITY.md). Em produção, a geração
 requer Redis REST compartilhado (`UPSTASH_REDIS_REST_URL` e

@@ -1,0 +1,10 @@
+.fh-privacy-settings { display: block; margin: 16px auto; padding: 10px 16px; color: #cab7de; background: #181020; border: 1px solid #69517e; border-radius: 8px; font: inherit; font-size: 12px; cursor: pointer; }
+.fh-consent { position: fixed; bottom: 20px; left: 20px; z-index: 110; width: min(520px, calc(100vw - 40px)); padding: 22px; border: 1px solid #69517e; border-radius: 14px; background: #181020; color: #f5effb; box-shadow: 0 12px 48px #0008; font-family: Inter, sans-serif; }
+.fh-consent strong { font-size: 16px; }
+.fh-consent p { margin: 12px 0 18px; font-size: 13px; line-height: 1.6; color: #d8cce4; }
+.fh-consent a { text-decoration: underline; }
+.fh-consent > div { display: flex; flex-wrap: wrap; gap: 10px; }
+.fh-consent button { padding: 10px 14px; border: 1px solid #af8bd1; border-radius: 8px; background: #2d1e3e; color: #f5effb; font: inherit; font-size: 13px; cursor: pointer; }
+.fh-consent button:hover, .fh-privacy-settings:hover { background: #443052; }
+.fh-consent button:focus-visible, .fh-consent a:focus-visible, .fh-privacy-settings:focus-visible { outline: 2px solid #d5b3ff; outline-offset: 4px; }
+@media (max-width: 480px) { .fh-consent { bottom: 12px; left: 12px; width: calc(100vw - 24px); padding: 18px; max-height: calc(100dvh - 24px); overflow-y: auto; } }
