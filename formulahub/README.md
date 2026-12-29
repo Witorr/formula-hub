@@ -64,6 +64,11 @@ Acesse [http://localhost:3000](http://localhost:3000).
 pacotes alinhados ao atualizar. O projeto preserva o gerador `prisma-client-js`
 e o motor atual; a arquitetura sem Rust não foi habilitada.
 
+Os overrides de `@prisma/config@6.19.3` fixam `deepmerge-ts` em 8.0.2 e
+`effect` em 3.22.1 para corrigir GHSA-ggr8-5vv4-36mx e GHSA-7589-6fvf-x4pw.
+Ao atualizar o Prisma, reavalie esses overrides e execute
+`npm audit --omit=dev --audit-level=high`, além dos testes e do build.
+
 Configure `DATABASE_URL` no ambiente ou no `.env`. O `prisma.config.ts` carrega
 o `.env` explicitamente e participa da checagem de TypeScript.
 `npm install` e `npm run build` geram o cliente, sem aplicar migrações no banco.
