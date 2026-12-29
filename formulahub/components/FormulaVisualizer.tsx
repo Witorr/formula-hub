@@ -132,21 +132,21 @@ function Scene({
           <span className="w-3 h-3 rounded-full bg-yellow-500/80" />
           <span className={`w-3 h-3 rounded-full ${cfg.windowDot}/80`} />
         </div>
-        <span className={`text-xs font-semibold ${cfg.headerText} tracking-wide`}>{cfg.label}</span>
+        <span className={`text-sm font-semibold ${cfg.headerText} tracking-wide`}>{cfg.label}</span>
       </div>
 
       {/* Barra de fórmula */}
       <div className="bg-zinc-900 border-b border-zinc-800 px-4 py-2 flex items-center gap-3 shrink-0">
-        <span className={`text-xs font-mono font-bold ${cfg.accentText} opacity-70 shrink-0`}>
+        <span className={`text-sm font-mono font-bold ${cfg.accentText} opacity-70 shrink-0`}>
           {cfg.formulaPrefix}
         </span>
         <div className="w-px h-4 bg-zinc-700 shrink-0" />
-        <code className={`text-xs font-mono ${cfg.accentText} whitespace-pre-wrap break-all`}>{formula}</code>
+        <code className={`text-sm font-mono ${cfg.accentText} whitespace-pre-wrap break-all`}>{formula}</code>
       </div>
 
       {/* Tabela */}
       <div className="flex-1 overflow-auto p-4">
-        <table className="w-full text-xs border-collapse">
+        <table className="w-full text-sm border-collapse">
           {/* Letras de colunas (Excel) */}
           {isExcel && (
             <thead>
@@ -164,7 +164,7 @@ function Scene({
           <tbody>
             {/* Header da tabela */}
             <tr>
-              {isExcel && <td className="text-zinc-600 text-center pr-2 py-1.5 text-xs select-none">1</td>}
+              {isExcel && <td className="text-zinc-600 text-center pr-2 py-1.5 text-sm select-none">1</td>}
               {viz.headers.map((h, colIdx) => (
                 <td
                   key={colIdx}
@@ -190,7 +190,7 @@ function Scene({
                   className={dimmed ? 'opacity-20' : 'opacity-100'}
                 >
                   {isExcel && (
-                    <td className="text-zinc-600 text-center pr-2 py-1.5 text-xs select-none">
+                    <td className="text-zinc-600 text-center pr-2 py-1.5 text-sm select-none">
                       {rowIdx + 2}
                     </td>
                   )}
@@ -225,7 +225,7 @@ function Scene({
           `}
           style={{ transition: 'opacity 0.5s, transform 0.5s' }}
         >
-          <span className="text-zinc-500 text-xs shrink-0">{t("Resultado →")}</span>
+          <span className="text-zinc-500 text-sm shrink-0">{t("Resultado →")}</span>
           <span className={`font-mono font-bold text-sm ${cfg.accentText}`}>
             {step.resultValue}
           </span>
@@ -264,14 +264,14 @@ function StepPanel({
       {/* Passo atual */}
       <div>
         <div className="flex flex-wrap items-center gap-2 mb-3">
-          <span className={`text-xs font-semibold px-2 py-0.5 rounded-full bg-zinc-800 shrink-0 ${cfg.accentText}`}>
+          <span className={`text-sm font-semibold px-2 py-0.5 rounded-full bg-zinc-800 shrink-0 ${cfg.accentText}`}>
             {t("Passo")} {stepIndex + 1} / {total}
           </span>
-          <span className="text-xs font-semibold text-zinc-300 break-words">{step.label}</span>
+          <span className="text-sm font-semibold text-zinc-300 break-words">{step.label}</span>
         </div>
         <p
           key={stepIndex}
-          className="text-sm text-zinc-400 leading-relaxed break-words overflow-y-auto max-h-40"
+          className="text-base text-zinc-400 leading-relaxed break-words overflow-y-auto max-h-40"
           style={{ animation: 'fadeIn 0.4s ease' }}
         >
           {step.description}
@@ -342,8 +342,8 @@ function StepPanel({
 
       {/* Sobre a operação */}
       <div className="space-y-1">
-        <p className="text-xs text-zinc-600 uppercase tracking-wider">{t("O que faz")}</p>
-        <p className="text-xs text-zinc-500 leading-relaxed break-words">
+        <p className="text-sm text-zinc-600 uppercase tracking-wider">{t("O que faz")}</p>
+        <p className="text-base text-zinc-500 leading-relaxed break-words">
           {step.resultValue !== undefined
             ? t("Esta fórmula retorna o valor {0}.", step.resultValue)
             : t("Prossiga pelos passos para ver o resultado final.")}
@@ -414,7 +414,7 @@ export function FormulaVisualizer({ operation, initialLanguage, onClose }: Formu
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
         <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 text-zinc-400 text-sm">
           {t("Visualização não disponível para esta fórmula.")}
-          <button onClick={onClose} className="block mt-4 text-xs text-zinc-600 hover:text-zinc-400">{t("Fechar")}</button>
+          <button onClick={onClose} className="block mt-4 text-sm text-zinc-600 hover:text-zinc-400">{t("Fechar")}</button>
         </div>
       </div>
     );
@@ -425,10 +425,10 @@ export function FormulaVisualizer({ operation, initialLanguage, onClose }: Formu
       <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
       <motion.div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="fh-visualizer-shell relative w-full max-w-5xl border rounded-[20px] overflow-hidden shadow-2xl flex flex-col" style={{ maxHeight: '90dvh' }} initial={{ y: reduced ? 0 : 18, scale: reduced ? 1 : .98 }} animate={{ y: 0, scale: 1 }} exit={{ y: reduced ? 0 : 10, scale: reduced ? 1 : .99 }} transition={{ duration: reduced ? 0 : .25, ease: [.22, 1, .36, 1] }}>
         <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:px-6 border-b border-white/10 shrink-0">
-          <div className="min-w-0 flex-1"><p className="text-xs text-violet-200/60">{t("Visualizador · FormulaHub")}</p><h2 id={titleId} className="text-base font-medium text-white mt-1">{operation.name}</h2></div>
+          <div className="min-w-0 flex-1"><p className="text-sm text-violet-200/60">{t("Visualizador · FormulaHub")}</p><h2 id={titleId} className="text-base font-medium text-white mt-1">{operation.name}</h2></div>
           <button data-dialog-autofocus className="fh-icon-button text-violet-200 bg-white/5" onClick={onClose} aria-label={t("Fechar visualizador")}><X size={18} /></button>
           <div className="flex w-full sm:w-auto flex-wrap items-center gap-1 rounded-lg p-1 bg-white/5" role="group" aria-label={t("Linguagem da demonstração")}>
-            {languages.map(language => <button key={language} aria-pressed={language === activeLang} onClick={() => { setActiveLang(language); setStepIndex(0); setExplicitPlay(false); setPlaying(true); }} className={`px-3 py-2 text-xs font-medium transition-colors ${language === activeLang ? `${LANG_CONFIG[language].accentText} bg-white/10` : 'text-violet-100/60 hover:text-white'}`}>{language}</button>)}
+            {languages.map(language => <button key={language} aria-pressed={language === activeLang} onClick={() => { setActiveLang(language); setStepIndex(0); setExplicitPlay(false); setPlaying(true); }} className={`px-3 py-2 text-sm font-medium transition-colors ${language === activeLang ? `${LANG_CONFIG[language].accentText} bg-white/10` : 'text-violet-100/60 hover:text-white'}`}>{language}</button>)}
           </div>
         </div>
         <div className="flex flex-col md:flex-row flex-1 min-h-0 overflow-auto">

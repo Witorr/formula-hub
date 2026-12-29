@@ -8,23 +8,23 @@ import { createAnalytics, readAnalyticsConsent, saveAnalyticsConsent, type Analy
 const copy = {
   pt: {
     title: 'Medição de acesso',
-    description: 'Com sua permissão, usamos cookies do Google Analytics para entender visitas, origem do tráfego e uso das páginas. A medição é opcional. Você pode mudar sua escolha a qualquer momento.',
-    accept: 'Aceitar medição', reject: 'Recusar medição', settings: 'Preferências de privacidade', close: 'Fechar',
+    description: 'Com sua permissão, usamos cookies do Google Analytics para entender visitas, origem do tráfego e uso das páginas. A medição é opcional. Sua escolha será lembrada por 180 dias.',
+    accept: 'Aceitar medição', reject: 'Recusar medição',
   },
   en: {
     title: 'Website analytics',
-    description: 'With your permission, we use Google Analytics cookies to understand visits, traffic sources and page usage. Analytics is optional. You can change your choice at any time.',
-    accept: 'Accept analytics', reject: 'Reject analytics', settings: 'Privacy preferences', close: 'Close',
+    description: 'With your permission, we use Google Analytics cookies to understand visits, traffic sources and page usage. Analytics is optional. Your choice will be remembered for 180 days.',
+    accept: 'Accept analytics', reject: 'Reject analytics',
   },
   fr: {
     title: 'Mesure des visites',
-    description: 'Avec votre accord, nous utilisons les cookies Google Analytics pour comprendre les visites, les sources de trafic et l’utilisation des pages. La mesure est facultative. Vous pouvez modifier votre choix à tout moment.',
-    accept: 'Accepter la mesure', reject: 'Refuser la mesure', settings: 'Préférences de confidentialité', close: 'Fermer',
+    description: 'Avec votre accord, nous utilisons les cookies Google Analytics pour comprendre les visites, les sources de trafic et l’utilisation des pages. La mesure est facultative. Votre choix sera conservé pendant 180 jours.',
+    accept: 'Accepter la mesure', reject: 'Refuser la mesure',
   },
   es: {
     title: 'Medición de visitas',
-    description: 'Con tu permiso, usamos cookies de Google Analytics para entender las visitas, el origen del tráfico y el uso de las páginas. La medición es opcional. Puedes cambiar tu elección en cualquier momento.',
-    accept: 'Aceptar medición', reject: 'Rechazar medición', settings: 'Preferencias de privacidad', close: 'Cerrar',
+    description: 'Con tu permiso, usamos cookies de Google Analytics para entender las visitas, el origen del tráfico y el uso de las páginas. La medición es opcional. Tu elección se recordará durante 180 días.',
+    accept: 'Aceptar medición', reject: 'Rechazar medición',
   },
 };
 
@@ -35,7 +35,6 @@ export function AnalyticsConsent({ measurementId }: { measurementId: string }) {
   const analytics = useRef<ReturnType<typeof createAnalytics> | null>(null);
   const [consent, setConsent] = useState<Consent | null>(null);
   const [ready, setReady] = useState(false);
-  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     analytics.current ??= createAnalytics(measurementId);
@@ -48,28 +47,19 @@ export function AnalyticsConsent({ measurementId }: { measurementId: string }) {
   }, [consent, pathname]);
 
   function choose(value: Consent) {
-    const previous = readAnalyticsConsent();
     saveAnalyticsConsent(value);
     setConsent(value);
-    setOpen(false);
-    if (value === 'denied' && previous === 'granted') analytics.current?.revoke();
   }
 
-  if (!ready) return null;
+  if (!ready || consent) return null;
   return (
-    <>
-      <button className="fh-privacy-settings" onClick={() => setOpen(true)} aria-expanded={open || !consent} aria-controls="fh-analytics-preferences">{text.settings}</button>
-      {(open || !consent) && (
-        <section id="fh-analytics-preferences" className="fh-consent" aria-label={text.title}>
-          <strong>{text.title}</strong>
-          <p>{text.description} <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy</a></p>
-          <div>
-            <button onClick={() => choose('granted')}>{text.accept}</button>
-            <button onClick={() => choose('denied')}>{text.reject}</button>
-            {consent && <button onClick={() => setOpen(false)}>{text.close}</button>}
-          </div>
-        </section>
-      )}
-    </>
+    <section id="fh-analytics-preferences" className="fh-consent" aria-label={text.title}>
+      <strong>{text.title}</strong>
+      <p>{text.description} <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy</a></p>
+      <div>
+        <button onClick={() => choose('granted')}>{text.accept}</button>
+        <button onClick={() => choose('denied')}>{text.reject}</button>
+      </div>
+    </section>
   );
 }

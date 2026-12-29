@@ -9,6 +9,12 @@ import { Menu, Search, Sparkles, X } from 'lucide-react';
 const subscribePlatform = () => () => {};
 const getShortcut = () => /Mac|iPhone|iPad|iPod/i.test(navigator.platform) ? '⌘ K' : 'Ctrl + K';
 const serverShortcut = () => 'Ctrl + K';
+const subscribeScroll = (callback: () => void) => {
+  window.addEventListener('scroll', callback, { passive: true });
+  return () => window.removeEventListener('scroll', callback);
+};
+const getCompactHeader = () => window.scrollY > 80;
+const serverCompactHeader = () => false;
 
 type Props = {
   compareMode: boolean;
@@ -41,13 +47,14 @@ export function HomeHeader({ compareMode, onExplore, onCompare, onSearch, onGene
   const { t } = useLocale();
   const [menuOpen, setMenuOpen] = useState(false);
   const shortcut = useSyncExternalStore(subscribePlatform, getShortcut, serverShortcut);
+  const compact = useSyncExternalStore(subscribeScroll, getCompactHeader, serverCompactHeader);
   useEffect(() => {
     const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false); };
     document.addEventListener('keydown', close);
     return () => document.removeEventListener('keydown', close);
   }, []);
   const action = (callback: () => void) => () => { setMenuOpen(false); callback(); };
-  return <header className="fh-header">
+  return <div className="fh-header-slot"><header className="fh-header" data-compact={compact}>
     <a className="fh-skip" href="#formulas">{t("Ir para as fórmulas")}</a>
     <Brand />
     <nav className="fh-desktop-nav" aria-label={t("Navegação principal")}>
@@ -67,5 +74,5 @@ export function HomeHeader({ compareMode, onExplore, onCompare, onSearch, onGene
       <button onClick={action(onGenerate)}>{t("Gerar com IA")} <Sparkles size={15} /></button>
       <button onClick={action(onSearch)}><Search size={15} /> {t("Buscar fórmula")}</button>
     </nav>}
-  </header>;
+  </header></div>;
 }

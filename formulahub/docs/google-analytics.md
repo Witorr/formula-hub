@@ -64,12 +64,14 @@ Após mudar valores, faça um novo deploy. Não versione `.env`.
 ## 3. Consentimento e dados medidos
 
 - A preferência fica no cookie `fhAnalyticsConsent` por 180 dias, sem identificador.
-- O botão de preferências no final da página permite alterar a escolha.
+- Somente o popup é exibido quando não existe uma preferência válida; não há faixa
+  ou botão permanente após o rodapé. Aceitar ou recusar fecha o popup.
+- Ao apagar o cookie de preferência ou após sua expiração, o popup volta a aparecer
+  no próximo acesso. Limpar apenas o cache não necessariamente apaga cookies.
 - Aceitar carrega a tag assíncrona e habilita apenas `analytics_storage`.
   Armazenamento e personalização de anúncios permanecem negados.
 - Recusar antes do aceite não carrega a tag e não envia pings ao Google
-  (Consent Mode básico). Revogar bloqueia a coleta, apaga os cookies `_ga*`
-  criados no host atual e recarrega a página para descarregar a biblioteca.
+  (Consent Mode básico).
 - `page_view` mede a página inicial e mudanças de pathname no App Router.
   Uma mudança apenas no filtro/query string não é outra visualização.
 - URLs enviadas pelo código não contêm query string ou fragmento. A referência
@@ -94,7 +96,8 @@ Após mudar valores, faça um novo deploy. Não versione `.env`.
 1. Abra uma janela privada, sem bloqueadores, e DevTools → Network.
 2. Antes de escolher e depois de recusar: não deve haver `gtag/js` nem requisições
    `g/collect` desta integração; nenhum cookie `_ga*` deve ser criado.
-3. Abra Preferências de privacidade e aceite. Verifique um carregamento de
+3. Limpe os cookies/dados do site e recarregue para exibir o popup novamente.
+   Aceite a medição. Verifique um carregamento de
    `googletagmanager.com/gtag/js?id=G-...` e o envio `g/collect` para o ID correto,
    com `en=page_view`. Confira que URLs do payload não carregam query/fragmento.
 4. No Analytics, abra Relatórios → Tempo real e confirme a visita na propriedade
@@ -104,8 +107,10 @@ Após mudar valores, faça um novo deploy. Não versione `.env`.
 5. Recarregar deve registrar uma visita de página; se houver links entre rotas,
    navegar e voltar deve registrar uma por transição, sem duplicatas. Filtrar
    fórmulas na mesma página não conta outra visita.
-6. Recuse pelas preferências: a página recarrega, cookies `_ga*` são removidos e
-   novas requisições de medição devem parar. O cookie de idioma permanece.
+6. Após aceitar ou recusar, recarregue e navegue: o popup deve permanecer fechado
+   e não deve haver faixa após o rodapé. Apague os cookies/dados do site e
+   recarregue: o popup deve voltar. Ao recusar nesse novo acesso, nenhuma tag
+   ou requisição de medição deve ser enviada.
 7. Confira o consentimento e o layout em PT/EN/FR/ES e em tela móvel.
 
 Os testes automatizados usam navegador simulado e não comprovam recebimento pelo
