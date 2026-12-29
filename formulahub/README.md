@@ -46,7 +46,7 @@ O FormulaHub é uma referência e uma documentação interativa para analistas e
 
 ## Rodando localmente
 
-**Pré-requisito:** Node.js 18+
+**Pré-requisito:** Node.js compatível com Prisma 6 (por exemplo, 22.11+ na linha 22).
 
 ```bash
 # Instalar dependências
@@ -57,6 +57,21 @@ npm run dev
 ```
 
 Acesse [http://localhost:3000](http://localhost:3000).
+
+### Prisma e PostgreSQL
+
+`prisma` e `@prisma/client` estão fixados em **6.19.3**. Mantenha os dois
+pacotes alinhados ao atualizar. O projeto preserva o gerador `prisma-client-js`
+e o motor atual; a arquitetura sem Rust não foi habilitada.
+
+Configure `DATABASE_URL` no ambiente ou no `.env`. O `prisma.config.ts` carrega
+o `.env` explicitamente e participa da checagem de TypeScript.
+`npm install` e `npm run build` geram o cliente, sem aplicar migrações no banco.
+
+Na atualização 5.22 → 6.19.3, o schema foi preservado. A validação incluiu
+schema, TypeScript, testes, ESLint da configuração e build, além de leitura,
+paginação do catálogo, escrita com relações/JSON, traduções e rollback em um
+PostgreSQL temporário isolado. O banco de produção não foi migrado.
 
 ---
 
